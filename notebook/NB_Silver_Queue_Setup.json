@@ -1,0 +1,539 @@
+{
+	"name": "NB_Silver_Queue_Setup",
+	"properties": {
+		"folder": {
+			"name": "02_Silver"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "b8c4fdf9-cd3a-4310-94d7-42959e22094b"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "sql"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 01 Load Bronze Delta table into Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Bronze_Queue_Setup AS\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/queue_setup`;"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 02 Preview Bronze data\n",
+					"SELECT *\n",
+					"FROM Bronze_Queue_Setup\n",
+					"LIMIT 15;"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 03 Normalize whitespace and fake NULL values\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Normalized AS\n",
+					"SELECT\n",
+					"    NULLIF(TRIM(queue_id), '') AS queue_id,\n",
+					"    NULLIF(TRIM(queue_name), '') AS queue_name,\n",
+					"    NULLIF(TRIM(country), '') AS country,\n",
+					"    NULLIF(TRIM(language), '') AS language,\n",
+					"    NULLIF(TRIM(sla_threshold_sec), '') AS sla_threshold_sec_raw,\n",
+					"    NULLIF(TRIM(sla_target_pct), '') AS sla_target_pct_raw,\n",
+					"    NULLIF(TRIM(open_cairo), '') AS open_cairo_raw,\n",
+					"    NULLIF(TRIM(close_cairo), '') AS close_cairo_raw,\n",
+					"    NULLIF(TRIM(timezone), '') AS timezone\n",
+					"FROM Bronze_Queue_Setup;"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 04 Standardize fake NULL tokens and text case\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Standardized AS\n",
+					"SELECT\n",
+					"    CASE\n",
+					"        WHEN LOWER(queue_id) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE UPPER(queue_id)\n",
+					"    END AS queue_id,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(queue_name) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE queue_name\n",
+					"    END AS queue_name,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(country) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE INITCAP(country)\n",
+					"    END AS country,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(language) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE INITCAP(language)\n",
+					"    END AS language,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(sla_threshold_sec_raw) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE sla_threshold_sec_raw\n",
+					"    END AS sla_threshold_sec_raw,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(sla_target_pct_raw) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE sla_target_pct_raw\n",
+					"    END AS sla_target_pct_raw,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(open_cairo_raw) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE open_cairo_raw\n",
+					"    END AS open_cairo_raw,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(close_cairo_raw) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE close_cairo_raw\n",
+					"    END AS close_cairo_raw,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN LOWER(timezone) IN ('null', 'none', 'n/a', '#n/a', '-', '--', 'tbd', 'unknown')\n",
+					"        THEN NULL ELSE timezone\n",
+					"    END AS timezone\n",
+					"\n",
+					"FROM Silver_Queue_Setup_Normalized;"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 05 Parse numbers, normalize times (HH:mm), and validate IDs\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Typed AS\n",
+					"SELECT\n",
+					"    CASE\n",
+					"        WHEN queue_id RLIKE '^Q[0-9]{2}$'\n",
+					"        THEN queue_id\n",
+					"    END AS queue_id,\n",
+					"\n",
+					"    queue_name,\n",
+					"    country,\n",
+					"    language,\n",
+					"\n",
+					"    TRY_CAST(sla_threshold_sec_raw AS INT) AS sla_threshold_sec,\n",
+					"\n",
+					"    -- Remove '%' sign (e.g. '80%' -> 80) before casting to INT\n",
+					"    TRY_CAST(REPLACE(sla_target_pct_raw, '%', '') AS INT) AS sla_target_pct,\n",
+					"\n",
+					"    -- Pad single-digit hour (e.g. '9:00' -> '09:00')\n",
+					"    CASE\n",
+					"        WHEN open_cairo_raw RLIKE '^[0-9]{2}:[0-9]{2}$' THEN open_cairo_raw\n",
+					"        WHEN open_cairo_raw RLIKE '^[0-9]:[0-9]{2}$' THEN LPAD(open_cairo_raw, 5, '0')\n",
+					"    END AS open_cairo,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN close_cairo_raw RLIKE '^[0-9]{2}:[0-9]{2}$' THEN close_cairo_raw\n",
+					"        WHEN close_cairo_raw RLIKE '^[0-9]:[0-9]{2}$' THEN LPAD(close_cairo_raw, 5, '0')\n",
+					"    END AS close_cairo,\n",
+					"\n",
+					"    timezone,\n",
+					"\n",
+					"    -- Keep raw values for DQ checks\n",
+					"    queue_id AS queue_id_raw,\n",
+					"    sla_threshold_sec_raw,\n",
+					"    sla_target_pct_raw,\n",
+					"    open_cairo_raw,\n",
+					"    close_cairo_raw\n",
+					"\n",
+					"FROM Silver_Queue_Setup_Standardized;"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 06 Rank rows per Queue_ID to detect duplicates\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Ranked AS\n",
+					"SELECT\n",
+					"    *,\n",
+					"    ROW_NUMBER() OVER (\n",
+					"        PARTITION BY queue_id\n",
+					"        ORDER BY\n",
+					"            SHA2(\n",
+					"                TO_JSON(\n",
+					"                    NAMED_STRUCT(\n",
+					"                        'queue_name', queue_name,\n",
+					"                        'country', country,\n",
+					"                        'language', language,\n",
+					"                        'sla_threshold_sec', sla_threshold_sec,\n",
+					"                        'sla_target_pct', sla_target_pct,\n",
+					"                        'open_cairo', open_cairo,\n",
+					"                        'close_cairo', close_cairo,\n",
+					"                        'timezone', timezone\n",
+					"                    )\n",
+					"                ),\n",
+					"                256\n",
+					"            ) DESC\n",
+					"    ) AS rn\n",
+					"FROM Silver_Queue_Setup_Typed;"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 07 Keep duplicate rows for audit\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Duplicates AS\n",
+					"SELECT *\n",
+					"FROM Silver_Queue_Setup_Ranked\n",
+					"WHERE queue_id IS NOT NULL\n",
+					"  AND rn > 1;"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 08 Keep unique row per Queue_ID\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Deduplicated AS\n",
+					"SELECT *\n",
+					"FROM Silver_Queue_Setup_Ranked\n",
+					"WHERE rn = 1\n",
+					"   OR queue_id IS NULL;"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 09 Create data quality flags\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Quality AS\n",
+					"SELECT\n",
+					"    *,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN queue_id_raw IS NULL THEN 'MISSING'\n",
+					"        WHEN queue_id IS NULL THEN 'INVALID'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS queue_id_dq,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN sla_threshold_sec_raw IS NULL THEN 'MISSING'\n",
+					"        WHEN sla_threshold_sec IS NULL OR sla_threshold_sec <= 0 THEN 'INVALID'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS sla_threshold_sec_dq,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN sla_target_pct_raw IS NULL THEN 'MISSING'\n",
+					"        WHEN sla_target_pct IS NULL OR sla_target_pct <= 0 OR sla_target_pct > 100 THEN 'INVALID'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS sla_target_pct_dq,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN open_cairo_raw IS NULL THEN 'MISSING'\n",
+					"        WHEN open_cairo IS NULL THEN 'INVALID'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS open_cairo_dq,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN close_cairo_raw IS NULL THEN 'MISSING'\n",
+					"        WHEN close_cairo IS NULL THEN 'INVALID'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS close_cairo_dq,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN open_cairo IS NOT NULL AND close_cairo IS NOT NULL AND close_cairo <= open_cairo\n",
+					"        THEN 'INVALID'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS operating_hours_dq\n",
+					"\n",
+					"FROM Silver_Queue_Setup_Deduplicated;"
+				],
+				"execution_count": 9
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 10 Build final checked view with Reject_Reason (Pascal_Snake_Case + uppercase abbreviations)\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Checked AS\n",
+					"SELECT\n",
+					"    queue_id AS Queue_ID,\n",
+					"    queue_name AS Queue_Name,\n",
+					"    country AS Country,\n",
+					"    language AS Language,\n",
+					"    sla_threshold_sec AS SLA_Threshold_Sec,\n",
+					"    sla_target_pct AS SLA_Target_Pct,\n",
+					"    open_cairo AS Open_Cairo,\n",
+					"    close_cairo AS Close_Cairo,\n",
+					"    timezone AS Timezone,\n",
+					"\n",
+					"    queue_id_dq AS Queue_ID_DQ,\n",
+					"    sla_threshold_sec_dq AS SLA_Threshold_Sec_DQ,\n",
+					"    sla_target_pct_dq AS SLA_Target_Pct_DQ,\n",
+					"    open_cairo_dq AS Open_Cairo_DQ,\n",
+					"    close_cairo_dq AS Close_Cairo_DQ,\n",
+					"    operating_hours_dq AS Operating_Hours_DQ,\n",
+					"\n",
+					"    NULLIF(CONCAT_WS(\n",
+					"        '; ',\n",
+					"        CASE WHEN queue_id IS NULL\n",
+					"             THEN 'Queue_ID missing or invalid' END,\n",
+					"\n",
+					"        CASE WHEN sla_threshold_sec IS NULL OR sla_threshold_sec <= 0\n",
+					"             THEN 'SLA_Threshold_Sec missing or invalid' END,\n",
+					"\n",
+					"        CASE WHEN sla_target_pct IS NULL OR sla_target_pct <= 0 OR sla_target_pct > 100\n",
+					"             THEN 'SLA_Target_Pct missing or invalid' END,\n",
+					"\n",
+					"        CASE WHEN open_cairo IS NULL\n",
+					"             THEN 'Open_Cairo missing or invalid' END,\n",
+					"\n",
+					"        CASE WHEN close_cairo IS NULL\n",
+					"             THEN 'Close_Cairo missing or invalid' END,\n",
+					"\n",
+					"        CASE WHEN open_cairo IS NOT NULL AND close_cairo IS NOT NULL AND close_cairo <= open_cairo\n",
+					"             THEN 'Close_Cairo before or equal to Open_Cairo' END\n",
+					"    ), '') AS Reject_Reason\n",
+					"\n",
+					"FROM Silver_Queue_Setup_Quality;"
+				],
+				"execution_count": 10
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 11 Split: clean rows (Reject_Reason IS NULL)\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Cleaned AS\n",
+					"SELECT\n",
+					"    Queue_ID, Queue_Name, Country, Language,\n",
+					"    SLA_Threshold_Sec, SLA_Target_Pct, Open_Cairo, Close_Cairo, Timezone,\n",
+					"    Queue_ID_DQ, SLA_Threshold_Sec_DQ, SLA_Target_Pct_DQ,\n",
+					"    Open_Cairo_DQ, Close_Cairo_DQ, Operating_Hours_DQ\n",
+					"FROM Silver_Queue_Setup_Checked\n",
+					"WHERE Reject_Reason IS NULL;"
+				],
+				"execution_count": 11
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 12 Split: rejected rows for Quarantine\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Queue_Setup_Rejected AS\n",
+					"SELECT *\n",
+					"FROM Silver_Queue_Setup_Checked\n",
+					"WHERE Reject_Reason IS NOT NULL;"
+				],
+				"execution_count": 12
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 13 Validate cleaned data\n",
+					"WITH DuplicateIDs AS (\n",
+					"    SELECT Queue_ID\n",
+					"    FROM Silver_Queue_Setup_Cleaned\n",
+					"    GROUP BY Queue_ID\n",
+					"    HAVING COUNT(*) > 1\n",
+					")\n",
+					"SELECT\n",
+					"    COUNT(*) AS Total_Rows,\n",
+					"    COUNT(DISTINCT Queue_ID) AS Unique_Queue_IDs,\n",
+					"    (SELECT COUNT(*) FROM DuplicateIDs) AS Duplicate_Queue_IDs,\n",
+					"    SUM(CASE WHEN Queue_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Queue_IDs,\n",
+					"    SUM(CASE WHEN SLA_Threshold_Sec IS NULL THEN 1 ELSE 0 END) AS Missing_SLA_Threshold_Sec,\n",
+					"    SUM(CASE WHEN SLA_Target_Pct IS NULL THEN 1 ELSE 0 END) AS Missing_SLA_Target_Pct,\n",
+					"    SUM(CASE WHEN Operating_Hours_DQ <> 'VALID' THEN 1 ELSE 0 END) AS Invalid_Operating_Hours\n",
+					"FROM Silver_Queue_Setup_Cleaned;"
+				],
+				"execution_count": 13
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 14 Write Silver Delta (Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/queue_setup`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT *\n",
+					"FROM Silver_Queue_Setup_Cleaned;"
+				],
+				"execution_count": 14
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 15 Write Quarantine Delta (rejected rows, Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/queue_setup`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT *\n",
+					"FROM Silver_Queue_Setup_Rejected;"
+				],
+				"execution_count": 15
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 16 Write Audit Delta (duplicates, Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/audit/queue_setup_duplicates`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT *\n",
+					"FROM Silver_Queue_Setup_Duplicates;"
+				],
+				"execution_count": 16
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 17 Display rows and verify final Silver table\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/queue_setup`\n",
+					"ORDER BY Queue_ID\n",
+					"LIMIT 50;"
+				],
+				"execution_count": 17
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 18 Display quarantine reasons\n",
+					"SELECT\n",
+					"    reason AS Reject_Reason,\n",
+					"    COUNT(*) AS Rows_With_Reason\n",
+					"FROM (\n",
+					"    SELECT explode(split(Reject_Reason, '; ')) AS reason\n",
+					"    FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/queue_setup`\n",
+					")\n",
+					"GROUP BY reason\n",
+					"ORDER BY Rows_With_Reason DESC;"
+				],
+				"execution_count": 18
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 19 Verify input and output row counts (Unaccounted_Rows must be 0)\n",
+					"WITH Counts AS (\n",
+					"    SELECT\n",
+					"        (SELECT COUNT(*) FROM Bronze_Queue_Setup) AS Bronze_Rows,\n",
+					"        (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/queue_setup`) AS Silver_Rows,\n",
+					"        (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/queue_setup`) AS Quarantine_Rows,\n",
+					"        (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/audit/queue_setup_duplicates`) AS Duplicate_Rows\n",
+					")\n",
+					"SELECT\n",
+					"    *,\n",
+					"    Bronze_Rows - Silver_Rows - Quarantine_Rows - Duplicate_Rows AS Unaccounted_Rows\n",
+					"FROM Counts;"
+				],
+				"execution_count": 19
+			}
+		]
+	}
+}

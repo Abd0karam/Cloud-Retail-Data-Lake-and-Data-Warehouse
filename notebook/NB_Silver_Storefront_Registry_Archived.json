@@ -1,0 +1,238 @@
+{
+	"name": "NB_Silver_Storefront_Registry_Archived",
+	"properties": {
+		"folder": {
+			"name": "Archive"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "21861cff-365f-41eb-b4cf-5afda96241a2"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "sql"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 01 Load Bronze Delta table into Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Bronze_Storefront_Registry AS\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/storefront_registry`;"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 02 Preview Bronze data\n",
+					"SELECT *\n",
+					"FROM Bronze_Storefront_Registry\n",
+					"LIMIT 15;"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 03 Clean and transform\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Storefront_Registry_Cleaned AS\n",
+					"\n",
+					"WITH trimmed AS (\n",
+					"\n",
+					"    -- STEP 1: Trim spaces and normalize fake NULL values\n",
+					"    SELECT\n",
+					"        NULLIF(TRIM(store_id), '')      AS store_id,\n",
+					"        NULLIF(TRIM(store_name), '')    AS store_name,\n",
+					"        NULLIF(TRIM(store_type), '')    AS store_type,\n",
+					"        NULLIF(TRIM(sales_channel), '') AS sales_channel,\n",
+					"        NULLIF(TRIM(country), '')       AS country,\n",
+					"        NULLIF(TRIM(currency), '')      AS currency,\n",
+					"        NULLIF(TRIM(launch_date), '')   AS launch_date\n",
+					"    FROM Bronze_Storefront_Registry\n",
+					"),\n",
+					"\n",
+					"formatted AS (\n",
+					"\n",
+					"    -- STEP 2: Standardize formats\n",
+					"    SELECT\n",
+					"        UPPER(store_id)         AS store_id,\n",
+					"        store_name,\n",
+					"        LOWER(store_type)       AS store_type,\n",
+					"        LOWER(sales_channel)    AS sales_channel,\n",
+					"        INITCAP(country)        AS country,\n",
+					"        UPPER(currency)         AS currency,\n",
+					"\n",
+					"        -- dates arrive as 2024-01-01 OR 01/01/2024 (day/month/year, same as the other tables)\n",
+					"        CAST(\n",
+					"            COALESCE(\n",
+					"                TRY_TO_TIMESTAMP(launch_date, 'yyyy-MM-dd'),\n",
+					"                TRY_TO_TIMESTAMP(launch_date, 'dd/MM/yyyy')\n",
+					"            ) AS DATE\n",
+					"        ) AS launch_date\n",
+					"    FROM trimmed\n",
+					"),\n",
+					"\n",
+					"validated AS (\n",
+					"\n",
+					"    -- STEP 3: Data quality status + duplicate flag\n",
+					"    SELECT\n",
+					"        *,\n",
+					"        CASE\n",
+					"            WHEN store_id IS NULL                                            THEN 'Missing Store ID'\n",
+					"            WHEN store_name IS NULL                                          THEN 'Missing Store Name'\n",
+					"            WHEN store_type IS NULL\n",
+					"              OR store_type NOT IN ('online storefront', 'mobile app')       THEN 'Invalid Store Type'\n",
+					"            WHEN sales_channel IS NULL\n",
+					"              OR sales_channel NOT IN ('web', 'app')                         THEN 'Invalid Sales Channel'\n",
+					"            WHEN country IS NULL\n",
+					"              OR country NOT IN ('Egypt', 'Spain', 'Italy', 'Germany')       THEN 'Invalid Country'\n",
+					"            WHEN currency IS NULL                                            THEN 'Missing Currency'\n",
+					"            WHEN launch_date IS NULL                                         THEN 'Invalid Launch Date'\n",
+					"            ELSE 'Valid'\n",
+					"        END AS dq_status,\n",
+					"\n",
+					"        COUNT(*) OVER (PARTITION BY store_id) > 1 AS duplicate_store_id_flag\n",
+					"    FROM formatted\n",
+					")\n",
+					"\n",
+					"-- STEP 4: Final Silver Output (Pascal_Snake_Case, acronyms in capitals)\n",
+					"SELECT\n",
+					"    store_id                AS Store_ID,\n",
+					"    store_name              AS Store_Name,\n",
+					"    store_type              AS Store_Type,\n",
+					"    sales_channel           AS Sales_Channel,\n",
+					"    country                 AS Country,\n",
+					"    currency                AS Currency,\n",
+					"    launch_date             AS Launch_Date,\n",
+					"    dq_status               AS DQ_Status,\n",
+					"    duplicate_store_id_flag AS Duplicate_Store_ID_Flag\n",
+					"FROM validated;"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 04 Validate cleaned data\n",
+					"SELECT\n",
+					"    COUNT(*) AS Total_Rows,\n",
+					"    COUNT(DISTINCT Store_ID) AS Unique_Store_IDs,\n",
+					"    COUNT(*) - COUNT(DISTINCT Store_ID) AS Duplicate_Store_IDs,\n",
+					"    SUM(CASE WHEN Store_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Store_IDs,\n",
+					"    SUM(CASE WHEN Store_Name IS NULL THEN 1 ELSE 0 END) AS Missing_Store_Names,\n",
+					"    SUM(CASE WHEN Currency IS NULL THEN 1 ELSE 0 END) AS Missing_Currencies,\n",
+					"    SUM(CASE WHEN Launch_Date IS NULL THEN 1 ELSE 0 END) AS Missing_Launch_Dates,\n",
+					"    SUM(CASE WHEN DQ_Status <> 'Valid' THEN 1 ELSE 0 END) AS Invalid_Rows\n",
+					"FROM Silver_Storefront_Registry_Cleaned;"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 05 Write Silver Delta (Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT *\n",
+					"FROM Silver_Storefront_Registry_Cleaned;"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 06 Display rows and verify final Silver table\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry`\n",
+					"ORDER BY Store_ID\n",
+					"LIMIT 50;"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 07 Verify input and output row counts\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM Bronze_Storefront_Registry) AS Bronze_Rows,\n",
+					"    COUNT(*) AS Silver_Rows,\n",
+					"    COUNT(DISTINCT Store_ID) AS Unique_Stores,\n",
+					"    COUNT(*) - COUNT(DISTINCT Store_ID) AS Duplicate_IDs\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry`;"
+				],
+				"execution_count": 7
+			}
+		]
+	}
+}

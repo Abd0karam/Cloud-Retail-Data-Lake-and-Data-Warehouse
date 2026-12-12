@@ -1,0 +1,183 @@
+{
+	"name": "NB_Silver_Org_Reporting_Structure_Archived",
+	"properties": {
+		"folder": {
+			"name": "Archive"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "ca21c3d0-7a09-4412-8934-59c6e68573e1"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "sql"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 01 Load Bronze Delta table into Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Bronze_Org_Reporting_Structure AS\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/org_reporting_structure`;"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 02 Read the Bronze Delta table directly from ADLS Gen2\n",
+					"SELECT *\n",
+					"FROM Bronze_Org_Reporting_Structure\n",
+					"LIMIT 15;"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 03 Clean and transform\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Org_Reporting_Structure_Cleaned AS\n",
+					"SELECT DISTINCT\n",
+					"    NULLIF(TRIM(staff_id), '') AS Staff_ID,\n",
+					"    CASE\n",
+					"        WHEN TRIM(staff_id) = 'TL-06' AND NULLIF(TRIM(staff_name), '') IS NULL\n",
+					"            THEN 'Nada Bassem El-Sayed'\n",
+					"        ELSE NULLIF(TRIM(staff_name), '')\n",
+					"    END AS Staff_Name,\n",
+					"    NULLIF(TRIM(role), '') AS Role,\n",
+					"    NULLIF(TRIM(queue_id), '') AS Queue_ID,\n",
+					"    CASE\n",
+					"        WHEN TRIM(staff_id) = 'TL-05' AND TRIM(reports_to_id) = 'N/A'\n",
+					"            THEN 'MGR-2'\n",
+					"        ELSE NULLIF(TRIM(reports_to_id), '')\n",
+					"    END AS Reports_To_ID\n",
+					"FROM Bronze_Org_Reporting_Structure;"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 04 Validate cleaned data\n",
+					"WITH DuplicateIDs AS (\n",
+					"    SELECT Staff_ID\n",
+					"    FROM Silver_Org_Reporting_Structure_Cleaned\n",
+					"    GROUP BY Staff_ID\n",
+					"    HAVING COUNT(*) > 1\n",
+					")\n",
+					"SELECT\n",
+					"    COUNT(*) AS Total_Rows,\n",
+					"    COUNT(DISTINCT Staff_ID) AS Unique_Staff_IDs,\n",
+					"    (SELECT COUNT(*) FROM DuplicateIDs) AS Duplicate_Staff_IDs,\n",
+					"    SUM(CASE WHEN Staff_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Staff_IDs,\n",
+					"    SUM(CASE WHEN Staff_Name IS NULL THEN 1 ELSE 0 END) AS Missing_Staff_Names,\n",
+					"    SUM(CASE WHEN Role IS NULL THEN 1 ELSE 0 END) AS Missing_Roles,\n",
+					"    SUM(CASE WHEN Queue_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Queue_IDs,\n",
+					"    SUM(CASE WHEN Reports_To_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Reports_To_IDs\n",
+					"FROM Silver_Org_Reporting_Structure_Cleaned;"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 05 Write Silver Delta (Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/org_reporting_structure`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT *\n",
+					"FROM Silver_Org_Reporting_Structure_Cleaned;"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 06 Display rows and verify final Silver table\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/org_reporting_structure`\n",
+					"ORDER BY Staff_ID\n",
+					"LIMIT 50;"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 07 Verify input and output row counts\n",
+					"SELECT\n",
+					"    COUNT(*) AS Total_Rows,\n",
+					"    COUNT(DISTINCT Staff_ID) AS Unique_Staff,\n",
+					"    COUNT(*) - COUNT(DISTINCT Staff_ID) AS Duplicate_IDs\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/org_reporting_structure`;"
+				],
+				"execution_count": 7
+			}
+		]
+	}
+}

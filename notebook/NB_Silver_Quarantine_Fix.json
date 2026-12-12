@@ -1,0 +1,143 @@
+{
+	"name": "NB_Silver_Quarantine_Fix",
+	"properties": {
+		"folder": {
+			"name": "Archive"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "5374da9a-8fe2-4983-bd22-a6d307045e0a"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"base_silver     = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
+					"base_quarantine = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine\"\n",
+					"\n",
+					"# ==========================================================\n",
+					"# 1. Clean & Quarantine: order_transactions\n",
+					"# ==========================================================\n",
+					"ot_path = f\"{base_silver}/order_transactions\"\n",
+					"spark.read.format(\"delta\").load(ot_path).createOrReplaceTempView(\"raw_ot\")\n",
+					"\n",
+					"ot_flagged = spark.sql(\"\"\"\n",
+					"SELECT *,\n",
+					"    CASE\n",
+					"        WHEN Order_Datetime IS NULL THEN 'NULL_Order_Datetime'\n",
+					"        WHEN Store_ID IS NULL OR TRIM(Store_ID) = '' THEN 'NULL_Store_ID'\n",
+					"        WHEN Order_Total < 0 THEN 'Negative_Order_Total'\n",
+					"        WHEN Order_Total >= 0 AND Refund_Amount_USD > Order_Total THEN 'Refund_Exceeds_Order_Total'\n",
+					"        ELSE NULL\n",
+					"    END AS Quarantine_Reason\n",
+					"FROM raw_ot\n",
+					"\"\"\")\n",
+					"ot_flagged.createOrReplaceTempView(\"ot_flagged\")\n",
+					"\n",
+					"ot_quarantine = spark.sql(\"SELECT * FROM ot_flagged WHERE Quarantine_Reason IS NOT NULL\").cache()\n",
+					"ot_clean      = spark.sql(\"SELECT * FROM ot_flagged WHERE Quarantine_Reason IS NULL\").drop(\"Quarantine_Reason\").cache()\n",
+					"\n",
+					"q_ot_cnt = ot_quarantine.count()\n",
+					"c_ot_cnt = ot_clean.count()\n",
+					"\n",
+					"ot_quarantine.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(f\"{base_quarantine}/order_transactions\")\n",
+					"ot_clean.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(ot_path)\n",
+					"ot_quarantine.unpersist()\n",
+					"ot_clean.unpersist()\n",
+					"print(f\"order_transactions -> Clean Silver: {c_ot_cnt:,} | Quarantined: {q_ot_cnt:,}\")\n",
+					"\n",
+					"# ==========================================================\n",
+					"# 2. Clean & Quarantine: customer_registry\n",
+					"# ==========================================================\n",
+					"cr_path = f\"{base_silver}/customer_registry\"\n",
+					"spark.read.format(\"delta\").load(cr_path).createOrReplaceTempView(\"raw_cr\")\n",
+					"\n",
+					"cr_flagged = spark.sql(\"\"\"\n",
+					"SELECT *,\n",
+					"    CASE\n",
+					"        WHEN Customer_Name IS NULL OR TRIM(Customer_Name) = '' THEN 'NULL_Customer_Name'\n",
+					"        WHEN Signup_Date IS NULL THEN 'NULL_Signup_Date'\n",
+					"        WHEN Signup_Date > CURRENT_DATE() THEN 'Future_Signup_Date'\n",
+					"        ELSE NULL\n",
+					"    END AS Quarantine_Reason\n",
+					"FROM raw_cr\n",
+					"\"\"\")\n",
+					"cr_flagged.createOrReplaceTempView(\"cr_flagged\")\n",
+					"\n",
+					"cr_quarantine = spark.sql(\"SELECT * FROM cr_flagged WHERE Quarantine_Reason IS NOT NULL\").cache()\n",
+					"cr_clean      = spark.sql(\"SELECT * FROM cr_flagged WHERE Quarantine_Reason IS NULL\").drop(\"Quarantine_Reason\").cache()\n",
+					"\n",
+					"q_cr_cnt = cr_quarantine.count()\n",
+					"c_cr_cnt = cr_clean.count()\n",
+					"\n",
+					"cr_quarantine.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(f\"{base_quarantine}/customer_registry\")\n",
+					"cr_clean.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(cr_path)\n",
+					"cr_quarantine.unpersist()\n",
+					"cr_clean.unpersist()\n",
+					"print(f\"customer_registry  -> Clean Silver: {c_cr_cnt:,} | Quarantined: {q_cr_cnt:,}\")\n",
+					"\n",
+					"# ==========================================================\n",
+					"# 3. Create Empty Delta Quarantine Tables for the 4 Clean Tables\n",
+					"# ==========================================================\n",
+					"clean_tables = [\"chat_log\", \"workforce_roster\", \"org_reporting_structure\", \"storefront_registry\"]\n",
+					"for tbl in clean_tables:\n",
+					"    spark.read.format(\"delta\").load(f\"{base_silver}/{tbl}\").createOrReplaceTempView(\"tmp_clean_tbl\")\n",
+					"    empty_q = spark.sql(\"SELECT *, CAST(NULL AS STRING) AS Quarantine_Reason FROM tmp_clean_tbl LIMIT 0\")\n",
+					"    empty_q.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(f\"{base_quarantine}/{tbl}\")\n",
+					"    print(f\"{tbl:25s} -> Empty Quarantine Delta table created (0 rows)\")\n",
+					"\n",
+					"# ==========================================================\n",
+					"# 4. Verify All 12 Folders in /quarantine/\n",
+					"# ==========================================================\n",
+					"q_folders = sorted([f.name.rstrip(\"/\") for f in mssparkutils.fs.ls(base_quarantine) if f.isDir])\n",
+					"print(\"-\" * 60)\n",
+					"print(f\"Total Quarantine Folders ({len(q_folders)}):\", q_folders)"
+				],
+				"execution_count": 1
+			}
+		]
+	}
+}

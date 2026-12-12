@@ -1,0 +1,131 @@
+{
+	"name": "NB_Bronze_CDF_Setup",
+	"properties": {
+		"description": "One time run notebook to enable CDF for bronze tables",
+		"folder": {
+			"name": "01_Bronze"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "a9008558-e4b5-421e-97db-9b27f73c4054"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"# 1. STORAGE CONFIGURATION\n",
+					"\n",
+					"#Defining storage account\n",
+					"\n",
+					"STORAGE_ACCOUNT = \"dataengteam\"\n",
+					"FILESYSTEM = \"workspace\"\n",
+					"\n",
+					"BASE_PATH = (\n",
+					"    f\"abfss://{FILESYSTEM}@\"\n",
+					"    f\"{STORAGE_ACCOUNT}.dfs.core.windows.net/\"\n",
+					"    \"CloudRetailDataLake\"\n",
+					")\n",
+					"\n",
+					"LANDING_PATH = f\"{BASE_PATH}/landing/retail\"\n",
+					"BRONZE_PATH = f\"{BASE_PATH}/bronze\"\n",
+					"\n",
+					"print(\"Storage configuration completed.\")\n",
+					"print(\"Landing path:\", LANDING_PATH)\n",
+					"print(\"Bronze path:\", BRONZE_PATH)"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# 2. INSPECT LANDING AND BRONZE\n",
+					"\n",
+					"print(\"========== LANDING TABLES ==========\")\n",
+					"\n",
+					"#Print Landing folder tables\n",
+					"for item in mssparkutils.fs.ls(LANDING_PATH):\n",
+					"    print(item.name)\n",
+					"\n",
+					"#Print Bronze folder tables\n",
+					"print(\"\\n========== BRONZE TABLES ==========\")\n",
+					"\n",
+					"for item in mssparkutils.fs.ls(BRONZE_PATH):\n",
+					"    print(item.name)"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false
+				},
+				"source": [
+					"# 3. Enable CDF on all existing Bronze Delta tables\n",
+					"\n",
+					"for item in mssparkutils.fs.ls(BRONZE_PATH):\n",
+					"\n",
+					"    table_name = item.name.rstrip(\"/\")\n",
+					"    table_path = item.path.rstrip(\"/\")\n",
+					"\n",
+					"    spark.sql(f\"\"\"\n",
+					"        ALTER TABLE delta.`{table_path}`\n",
+					"        SET TBLPROPERTIES (\n",
+					"            'delta.enableChangeDataFeed' = 'true'\n",
+					"        )\n",
+					"    \"\"\")\n",
+					"\n",
+					"    print(f\"CDF enabled: {table_name}\")\n",
+					"\n",
+					"print(\"CDF enabled on all Bronze tables.\")"
+				],
+				"execution_count": 7
+			}
+		]
+	}
+}

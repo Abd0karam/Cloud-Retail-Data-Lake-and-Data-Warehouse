@@ -1,0 +1,251 @@
+{
+	"name": "NB_Silver_Chat_Log",
+	"properties": {
+		"folder": {
+			"name": "02_Silver"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "78a24fe6-72d2-4270-9604-d140c815499c"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"run_id = \"default_interactive_run\"\n",
+					"silver_folder = \"silver\"\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\""
+				],
+				"execution_count": 32
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"\n",
+					"%run Utils/NB_Silver_Utils\n",
+					""
+				],
+				"execution_count": 33
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# read incremental bronze (bronze cdf)\n",
+					"\n",
+					"latest_version = read_bronze_cdf(\n",
+					"    table_name=\"Chat_Log\",\n",
+					"    temp_view=\"Bronze_Chat_Log\",\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 34
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- 04 Clean and Transform\n",
+					"\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Chat_Log_Cleaned AS\n",
+					"\n",
+					"-- STEP 1: Deduplicate records per Chat_ID using the latest CDF commit\n",
+					"-- Removes both exact duplicate rows (the 86 duplicates from profiling)\n",
+					"-- and older versions of updated rows so Delta MERGE receives 1 row per Chat_ID\n",
+					"\n",
+					"WITH RankedChats AS (\n",
+					"    SELECT\n",
+					"        -- Trim leading/trailing spaces from IDs and text.\n",
+					"        -- NULLIF converts empty strings into NULL values.\n",
+					"        NULLIF(TRIM(chat_id), '') AS Chat_ID,\n",
+					"        NULLIF(TRIM(Site), '') AS Site,\n",
+					"        NULLIF(TRIM(Country), '') AS Country,\n",
+					"        NULLIF(TRIM(Language), '') AS Language,\n",
+					"\n",
+					"        -- STEP 2: Standardize dates (US M/d/yyyy first, fallback to d/M/yyyy).\n",
+					"        COALESCE(\n",
+					"            CAST(try_to_timestamp(TRIM(Dated), 'M/d/yyyy') AS DATE),\n",
+					"            CAST(try_to_timestamp(TRIM(Dated), 'd/M/yyyy') AS DATE)\n",
+					"        ) AS Dated,\n",
+					"\n",
+					"        -- STEP 3: Preserve existing start timestamp.\n",
+					"        CAST(Start_Time AS TIMESTAMP) AS Start_Time,\n",
+					"\n",
+					"        -- STEP 4: Clean waiting duration ('s', 'sec', 'seconds' -> INT).\n",
+					"        TRY_CAST(\n",
+					"            REGEXP_REPLACE(\n",
+					"                LOWER(TRIM(Waited_For)),\n",
+					"                'seconds|sec|s',\n",
+					"                ''\n",
+					"            ) AS INT\n",
+					"        ) AS Waited_For,\n",
+					"\n",
+					"        -- STEP 5: Clean remaining text columns & fix Account_Manager spelling.\n",
+					"        NULLIF(TRIM(Operator), '') AS Operator,\n",
+					"        NULLIF(TRIM(Team_Leader), '') AS Team_Leader,\n",
+					"        NULLIF(TRIM(LOB), '') AS LOB,\n",
+					"        NULLIF(TRIM(Account_Manger), '') AS Account_Manager,\n",
+					"        NULLIF(TRIM(Department), '') AS Department,\n",
+					"        NULLIF(TRIM(Visitor_Name), '') AS Visitor_Name,\n",
+					"\n",
+					"        -- STEP 6: Convert visit number to INT & preserve finish timestamp.\n",
+					"        TRY_CAST(VisitNumber AS INT) AS Visit_Number,\n",
+					"        CAST(Finish_Time AS TIMESTAMP) AS Finish_Time,\n",
+					"\n",
+					"        -- STEP 7: Normalize email addresses to lowercase.\n",
+					"        LOWER(NULLIF(TRIM(Email), '')) AS Email,\n",
+					"\n",
+					"        -- STEP 8: Clean ratings (1 to 5 integer, invalid -> NULL).\n",
+					"        CASE\n",
+					"            WHEN TRY_CAST(TRIM(Rating) AS DECIMAL(3,1)) BETWEEN 1 AND 5\n",
+					"            THEN CAST(TRY_CAST(TRIM(Rating) AS DECIMAL(3,1)) AS INT)\n",
+					"            ELSE NULL\n",
+					"        END AS Rating,\n",
+					"\n",
+					"        -- STEP 9: Clean remaining identifiers.\n",
+					"        NULLIF(TRIM(operator_agent_id), '') AS Operator_Agent_ID,\n",
+					"        NULLIF(TRIM(case_id), '') AS Case_ID,\n",
+					"        NULLIF(TRIM(customer_id), '') AS Customer_ID,\n",
+					"        NULLIF(TRIM(batch_id), '') AS Batch_ID,\n",
+					"\n",
+					" -- STEP 10: Convert Delta CDF _change_type into _is_deleted and rank by latest commit\n",
+					"        CASE WHEN _change_type = 'delete' THEN true ELSE false END AS _is_deleted,\n",
+					"        ROW_NUMBER() OVER (\n",
+					"            PARTITION BY COALESCE(NULLIF(TRIM(chat_id), ''), '__NULL_PK__')\n",
+					"            ORDER BY _commit_version DESC, _commit_timestamp DESC\n",
+					"        ) AS rn\n",
+					"\n",
+					"    FROM Bronze_Chat_Log\n",
+					"    WHERE _change_type != 'update_preimage'\n",
+					")\n",
+					"\n",
+					"SELECT\n",
+					"    Chat_ID,\n",
+					"    Site,\n",
+					"    Country,\n",
+					"    Language,\n",
+					"    Dated,\n",
+					"    Start_Time,\n",
+					"    Waited_For,\n",
+					"    Operator,\n",
+					"    Team_Leader,\n",
+					"    LOB,\n",
+					"    Account_Manager,\n",
+					"    Department,\n",
+					"    Visitor_Name,\n",
+					"    Visit_Number,\n",
+					"    Finish_Time,\n",
+					"    Email,\n",
+					"    Rating,\n",
+					"    Operator_Agent_ID,\n",
+					"    Case_ID,\n",
+					"    Customer_ID,\n",
+					"    Batch_ID,\n",
+					"    _is_deleted\n",
+					"FROM RankedChats\n",
+					"WHERE rn = 1 OR Chat_ID IS NULL;"
+				],
+				"execution_count": 35
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"write_to_silver(\n",
+					"    cleaned_view=\"Silver_Chat_Log_Cleaned\",\n",
+					"    table_name=\"chat_log\",\n",
+					"    pk_cols=\"Chat_ID\",\n",
+					"    latest_version=latest_version,\n",
+					"    run_id=run_id,\n",
+					"    quarantine_condition=\"Chat_ID IS NULL\",\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 36
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/control/silver_test_watermark`;"
+				],
+				"execution_count": 11
+			}
+		]
+	}
+}

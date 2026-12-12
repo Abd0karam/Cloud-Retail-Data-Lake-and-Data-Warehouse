@@ -1,0 +1,206 @@
+{
+	"name": "NB_Ingest_Landing_To_Bronze",
+	"properties": {
+		"folder": {
+			"name": "01_Bronze"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "830aa979-7b02-4161-a1f2-12edb880717b"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": false
+					},
+					"editable": true,
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"#parameters\n",
+					"\n",
+					"run_id = \"cbcf38ec-786b-49ca-a032-9eb2da6bf823\"\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"\n",
+					"# default test list for manual runs\n",
+					"#pipeline passes all 12 tables\n",
+					"\n",
+					"tables_json = '[{\"table_name\": \"Product_Catalog\", \"pk_column\": \"Product_Id\"}]'"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"#initialize Bronze Lake Database and Paths\n",
+					"\n",
+					"import json\n",
+					"from delta.tables import DeltaTable\n",
+					"\n",
+					"spark.sql(\"CREATE DATABASE IF NOT EXISTS bronze_db\")\n",
+					"\n",
+					"base_abfss = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
+					"tables = json.loads(tables_json)\n",
+					"\n",
+					"print(f\"Loaded {len(tables)} table(s) for RunId: {run_id}\")"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"spark.sql(\"CREATE DATABASE IF NOT EXISTS bronze\")"
+				],
+				"execution_count": 9
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"from pyspark.sql import functions as F\n",
+					"from pyspark.sql.window import Window\n",
+					"\n",
+					"spark.sql(\"CREATE DATABASE IF NOT EXISTS bronze\")\n",
+					"\n",
+					"for tbl in tables:\n",
+					"    table_name = tbl[\"table_name\"]\n",
+					"    pk = tbl[\"pk_column\"]\n",
+					"    pk_cols = [c.strip() for c in pk.split(\",\")]\n",
+					"    pk_select = \", \".join(pk_cols)\n",
+					"    source_join_cond = \" AND \".join([f\"target.{c} = source.{c}\" for c in pk_cols])\n",
+					"    keys_join_cond = \" AND \".join([f\"target.{c} = keys.{c}\" for c in pk_cols])\n",
+					"\n",
+					"    landing_path = f\"{base_abfss}/landing/{table_name}/{run_id}\"\n",
+					"    bronze_path = f\"{base_abfss}/bronze/{table_name}\"\n",
+					"\n",
+					"    print(f\"\\n--- Processing {table_name} (PK: {pk}) ---\")\n",
+					"\n",
+					"    delta_df = spark.read.parquet(f\"{landing_path}/delta.parquet\")\n",
+					"    keys_df = spark.read.parquet(f\"{landing_path}/keys.parquet\")\n",
+					"\n",
+					"    delta_df.createOrReplaceTempView(\"raw_delta\")\n",
+					"    keys_df.createOrReplaceTempView(\"live_keys\")\n",
+					"\n",
+					"    # 02 deduplicate raw_delta by latest watermark and append Bronze audit columns\n",
+					"    window_spec = Window.partitionBy(*pk_cols).orderBy(F.col(\"watermark_last_modified_at\").desc())\n",
+					"\n",
+					"    clean_df = (\n",
+					"        delta_df\n",
+					"        .withColumn(\"_is_deleted\", F.lit(False))\n",
+					"        .withColumn(\"_ingested_at\", F.current_timestamp())\n",
+					"        .withColumn(\"_run_id\", F.lit(run_id))\n",
+					"        .withColumn(\"rn\", F.row_number().over(window_spec))\n",
+					"        .filter(F.col(\"rn\") == 1)\n",
+					"        .drop(\"rn\")\n",
+					"    )\n",
+					"\n",
+					"    clean_df.createOrReplaceTempView(\"clean_delta\")\n",
+					"\n",
+					"    # 03 initial run\n",
+					"    if not DeltaTable.isDeltaTable(spark, bronze_path):\n",
+					"        (\n",
+					"            clean_df.write.format(\"delta\")\n",
+					"            .option(\"delta.enableChangeDataFeed\", \"true\")\n",
+					"            .save(bronze_path)\n",
+					"        )\n",
+					"        spark.sql(f\"\"\"\n",
+					"            CREATE TABLE IF NOT EXISTS bronze.{table_name}\n",
+					"            USING DELTA\n",
+					"            LOCATION '{bronze_path}'\n",
+					"        \"\"\")\n",
+					"        print(f\"Initialized new Bronze Delta table with CDF: bronze.{table_name}\")\n",
+					"\n",
+					"    # 04 incremental runs\n",
+					"    else:\n",
+					"        spark.sql(f\"\"\"\n",
+					"            CREATE TABLE IF NOT EXISTS bronze.{table_name}\n",
+					"            USING DELTA\n",
+					"            LOCATION '{bronze_path}'\n",
+					"        \"\"\")\n",
+					"        spark.sql(f\"\"\"\n",
+					"            ALTER TABLE bronze.{table_name}\n",
+					"            SET TBLPROPERTIES (delta.enableChangeDataFeed = true)\n",
+					"        \"\"\")\n",
+					"\n",
+					"        if delta_df.count() > 0:\n",
+					"            spark.sql(f\"\"\"\n",
+					"                MERGE INTO bronze.{table_name} AS target\n",
+					"                USING clean_delta AS source\n",
+					"                ON {source_join_cond}\n",
+					"                WHEN MATCHED THEN\n",
+					"                    UPDATE SET *\n",
+					"                WHEN NOT MATCHED THEN\n",
+					"                    INSERT *\n",
+					"            \"\"\")\n",
+					"            print(f\"Merged incremental rows into bronze.{table_name}\")\n",
+					"        else:\n",
+					"            print(f\"No changed rows in delta.parquet for {table_name}; skipping MERGE.\")\n",
+					"\n",
+					"        spark.sql(f\"\"\"\n",
+					"            MERGE INTO bronze.{table_name} AS target\n",
+					"            USING (\n",
+					"                SELECT DISTINCT {pk_select}\n",
+					"                FROM live_keys\n",
+					"            ) AS keys\n",
+					"            ON {keys_join_cond}\n",
+					"            WHEN NOT MATCHED BY SOURCE AND target._is_deleted = false THEN\n",
+					"                UPDATE SET\n",
+					"                    target._is_deleted = true,\n",
+					"                    target._ingested_at = current_timestamp(),\n",
+					"                    target._run_id = '{run_id}'\n",
+					"        \"\"\")\n",
+					"        print(f\"Completed soft-delete check for bronze.{table_name}\")"
+				],
+				"execution_count": 11
+			}
+		]
+	}
+}

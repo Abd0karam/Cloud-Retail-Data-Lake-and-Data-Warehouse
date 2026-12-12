@@ -1,0 +1,253 @@
+{
+	"name": "NB_Silver_Org_Reporting_Structure",
+	"properties": {
+		"folder": {
+			"name": "02_Silver"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "b458c887-745f-44a4-90f7-87fa18c412c6"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"run_id = \"default_interactive_run\"\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"silver_folder = \"silver\""
+				],
+				"execution_count": 33
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"%run Utils/NB_Silver_Utils"
+				],
+				"execution_count": 34
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# READ INCREMENTAL BRONZE (BRONZE CDF)\n",
+					"\n",
+					"latest_version = read_bronze_cdf(\n",
+					"    table_name=\"Org_Reporting_Structure\",\n",
+					"    temp_view=\"Bronze_Org_Reporting_Structure\",\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 35
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- CELL 4: CLEAN & TRANSFORM\n",
+					"\n",
+					"-- Preserves your exact original transformation rules and 5 target columns:\n",
+					"--   1. Trims strings and normalizes empty strings ('') to NULL.\n",
+					"--   2. Applies known data patches for staff_id 'TL-06' (Staff_Name) and\n",
+					"--      staff_id 'TL-05' (Reports_To_ID), while normalizing 'N/A' in Reports_To_ID\n",
+					"--      to NULL for top-level managers.\n",
+					"--   3. Filters out CDF `update_preimage` records and maps `_change_type = 'delete'`\n",
+					"--      to `_is_deleted`.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Org_Reporting_Structure_Cleaned AS\n",
+					"SELECT\n",
+					"    NULLIF(TRIM(staff_id), '') AS Staff_ID,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN TRIM(staff_id) = 'TL-06' AND NULLIF(TRIM(staff_name), '') IS NULL\n",
+					"            THEN 'Nada Bassem El-Sayed'\n",
+					"        ELSE NULLIF(TRIM(staff_name), '')\n",
+					"    END AS Staff_Name,\n",
+					"\n",
+					"    NULLIF(TRIM(role), '') AS Role,\n",
+					"    NULLIF(TRIM(queue_id), '') AS Queue_ID,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN TRIM(staff_id) = 'TL-05' AND UPPER(TRIM(reports_to_id)) = 'N/A'\n",
+					"            THEN 'MGR-2'\n",
+					"        WHEN UPPER(TRIM(reports_to_id)) IN ('', 'N/A', 'NULL', 'NONE', '-')\n",
+					"            THEN NULL\n",
+					"        ELSE NULLIF(TRIM(reports_to_id), '')\n",
+					"    END AS Reports_To_ID,\n",
+					"\n",
+					"    -- CDF soft-delete & commit ordering metadata\n",
+					"    CASE WHEN _change_type = 'delete' THEN true ELSE false END AS _is_deleted,\n",
+					"    _commit_version,\n",
+					"    _commit_timestamp\n",
+					"\n",
+					"FROM Bronze_Org_Reporting_Structure\n",
+					"WHERE _change_type != 'update_preimage';"
+				],
+				"execution_count": 36
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 5: DEDUPLICATE\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- Keeps the latest CDF commit per `Staff_ID` (primary key), while preserving\n",
+					"-- any `Staff_ID IS NULL` rows so they are routed to Quarantine in Cell 7.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Org_Reporting_Structure_Deduplicated AS\n",
+					"WITH RankedStaff AS (\n",
+					"    SELECT\n",
+					"        Staff_ID,\n",
+					"        Staff_Name,\n",
+					"        Role,\n",
+					"        Queue_ID,\n",
+					"        Reports_To_ID,\n",
+					"        _is_deleted,\n",
+					"        ROW_NUMBER() OVER (\n",
+					"            PARTITION BY COALESCE(Staff_ID, '__NULL_PK__')\n",
+					"            ORDER BY _commit_version DESC, _commit_timestamp DESC\n",
+					"        ) AS rn\n",
+					"    FROM Silver_Org_Reporting_Structure_Cleaned\n",
+					")\n",
+					"SELECT\n",
+					"    Staff_ID,\n",
+					"    Staff_Name,\n",
+					"    Role,\n",
+					"    Queue_ID,\n",
+					"    Reports_To_ID,\n",
+					"    _is_deleted\n",
+					"FROM RankedStaff\n",
+					"WHERE rn = 1 OR Staff_ID IS NULL;"
+				],
+				"execution_count": 37
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 6: QUARANTINE CHECK (MISSING PRIMARY KEY ONLY)\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- Outputs the exact 5 Silver columns plus `_is_deleted` and `Reject_Reason`.\n",
+					"-- Only rows missing `Staff_ID` (the primary key required for Silver MERGE) are\n",
+					"-- routed to Quarantine; all other records pass into Silver.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Org_Reporting_Structure_Checked AS\n",
+					"SELECT\n",
+					"    Staff_ID,\n",
+					"    Staff_Name,\n",
+					"    Role,\n",
+					"    Queue_ID,\n",
+					"    Reports_To_ID,\n",
+					"    _is_deleted,\n",
+					"\n",
+					"    -- Quarantine Rule: Reject only if the primary key (Staff_ID) is missing\n",
+					"    CASE\n",
+					"        WHEN Staff_ID IS NULL THEN 'Missing Staff_ID'\n",
+					"        ELSE NULL\n",
+					"    END AS Reject_Reason\n",
+					"\n",
+					"FROM Silver_Org_Reporting_Structure_Deduplicated;"
+				],
+				"execution_count": 38
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# ==============================================================================\n",
+					"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
+					"# ------------------------------------------------------------------------------\n",
+					"# Routes rows with `Reject_Reason IS NOT NULL` to Quarantine, merges valid rows\n",
+					"# into `/silver/org_reporting_structure` on `Staff_ID`, and advances the watermark.\n",
+					"# ==============================================================================\n",
+					"write_to_silver(\n",
+					"    cleaned_view=\"Silver_Org_Reporting_Structure_Checked\",\n",
+					"    table_name=\"org_reporting_structure\",\n",
+					"    pk_cols=\"Staff_ID\",\n",
+					"    quarantine_condition=\"Reject_Reason IS NOT NULL\",\n",
+					"    latest_version=latest_version,\n",
+					"    run_id=run_id,\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder,\n",
+					")"
+				],
+				"execution_count": 39
+			}
+		]
+	}
+}

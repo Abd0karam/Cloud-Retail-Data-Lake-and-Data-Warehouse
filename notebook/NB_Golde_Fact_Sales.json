@@ -1,0 +1,544 @@
+{
+	"name": "NB_Golde_Fact_Sales",
+	"properties": {
+		"folder": {
+			"name": "03_Gold"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "c560e4d0-9413-4e5e-80b0-5d4189eaf7b6"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1",
+				"state": {
+					"4d4204ef-15c4-40ee-ba46-a5999a99e481": {
+						"type": "Synapse.DataFrame",
+						"sync_state": {
+							"table": {
+								"rows": [
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									}
+								],
+								"schema": [
+									{
+										"key": "0",
+										"name": "0",
+										"type": "string"
+									}
+								],
+								"truncated": false
+							},
+							"isSummary": false,
+							"language": "python",
+							"wranglerEntryContext": null
+						},
+						"persist_state": {
+							"view": {
+								"type": "details",
+								"chartOptions": {
+									"chartType": "bar",
+									"aggregationType": "count",
+									"categoryFieldKeys": [
+										"0"
+									],
+									"seriesFieldKeys": [
+										"0"
+									],
+									"isStacked": false
+								}
+							}
+						}
+					},
+					"b69600d7-7476-4fb9-8b12-05ca325aa3cd": {
+						"type": "Synapse.DataFrame",
+						"sync_state": {
+							"table": {
+								"rows": [
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									},
+									{
+										"0": {
+											"_FileInfo__j_file_info": null
+										}
+									}
+								],
+								"schema": [
+									{
+										"key": "0",
+										"name": "0",
+										"type": "string"
+									}
+								],
+								"truncated": false
+							},
+							"isSummary": false,
+							"language": "python",
+							"wranglerEntryContext": null
+						},
+						"persist_state": {
+							"view": {
+								"type": "details",
+								"chartOptions": {
+									"chartType": "bar",
+									"aggregationType": "count",
+									"categoryFieldKeys": [
+										"0"
+									],
+									"seriesFieldKeys": [
+										"0"
+									],
+									"isStacked": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "markdown",
+				"source": [
+					"# Fact_Sales"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 0) Settings of Azure Synapse"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"# PARAMETERS\n",
+					"STORAGE_ACCOUNT = \"dataengteam\"\n",
+					"CONTAINER       = \"workspace\"\n",
+					"ROOT_FOLDER     = \"CloudRetailDataLake\"\n",
+					"EXPORT_FOR_DEDICATED = False     # True only if you load a Dedicated SQL Pool"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"from pyspark.sql import functions as F, Window\n",
+					"from notebookutils import mssparkutils\n",
+					"\n",
+					"ROOT = f\"abfss://{CONTAINER}@{STORAGE_ACCOUNT}.dfs.core.windows.net/{ROOT_FOLDER}\"\n",
+					"SILVER_DIR, GOLD_DIR = f\"{ROOT}/silver\", f\"{ROOT}/gold\"\n",
+					"spark.conf.set(\"spark.sql.session.timeZone\", \"UTC\")     # Silver timestamps are UTC\n",
+					"spark.conf.set(\"spark.sql.shuffle.partitions\", \"8\")     # small data, avoid many tiny files\n",
+					"\n",
+					"# Access check: fails here with a clear error if the path or the role is wrong\n",
+					"display(mssparkutils.fs.ls(SILVER_DIR))\n",
+					"display(mssparkutils.fs.ls(GOLD_DIR))\n",
+					"\n",
+					"def read_silver(name): return spark.read.format(\"delta\").load(f\"{SILVER_DIR}/{name}\")\n",
+					"def write_gold(df, name): df.write.format(\"delta\").mode(\"overwrite\").save(f\"{GOLD_DIR}/{name}\")\n",
+					"def read_gold(name): return spark.read.format(\"delta\").load(f\"{GOLD_DIR}/{name}\")"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 1) Reading Silver and checking the columns"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Load silver orders table: one row per order\n",
+					"orders = read_silver(\"order_transactions\")\n",
+					"# Load silver order lines table: one row per product line inside an order\n",
+					"items = read_silver(\"order_items_data\")\n",
+					"\n",
+					"# Stop early if a required column is missing\n",
+					"required = {'order_transactions': ['Order_ID', 'Customer_ID', 'Store_ID', 'Order_Datetime', 'Order_Status', 'Order_Total', 'Refund_Amount_USD', 'Shipped_Datetime', 'Delivered_Datetime', 'Currency'], 'order_items_data': ['Order_ID', 'Line_No', 'Product_ID', 'Quantity', 'Unit_Price']}\n",
+					"for table, df in [(\"order_transactions\", orders), (\"order_items_data\", items)]:\n",
+					"    missing = set(required[table]) - set(df.columns)\n",
+					"    assert not missing, f\"{table} is missing columns: {missing}\"\n",
+					"\n",
+					"print(\"orders:\", orders.count(), \"| lines:\", items.count())"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 2) Check the grain before any joining"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"def duplicates(df, keys):\n",
+					"    return df.groupBy(*keys).count().filter(\"count > 1\").count()\n",
+					"\n",
+					"assert duplicates(orders, [\"Order_ID\"]) == 0, \"Duplicate Order_ID in orders\"\n",
+					"assert duplicates(items, [\"Order_ID\", \"Line_No\"]) == 0, \"Duplicate (Order_ID, Line_No) in items\"\n",
+					"assert orders.filter(\"Order_ID IS NULL OR trim(Order_ID) = ''\").count() == 0\n",
+					"assert items.filter(\"Order_ID IS NULL OR trim(Order_ID) = '' OR Line_No IS NULL\").count() == 0\n",
+					"assert orders.filter(\"Currency <> 'USD'\").count() == 0, \"Non-USD currency: conversion rule needed\"\n",
+					"print(\"Grain OK\")"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 3) Download Dimensions (for Surrogate Key Mapping)"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"def load_dim(dim, nk, sk, silver_table):\n",
+					"    return read_gold(dim).select(nk, sk)     # real conformed dimension built by the team\n",
+					"\n",
+					"# Used to connect the fact with its dimensions\n",
+					"dim_customer = load_dim(\"Dim_Customer\", \"Customer_ID\", \"Customer_SK\", \"customer_registry\")\n",
+					"dim_store = load_dim(\"Dim_Store\", \"Store_ID\", \"Store_SK\", \"storefront_registry\")\n",
+					"dim_product = load_dim(\"Dim_Product\", \"Product_ID\", \"Product_SK\", \"product_catalog\")\n",
+					"\n",
+					"assert duplicates(dim_customer.filter(\"Customer_SK <> -1\"), [\"Customer_ID\"]) == 0, \"Dim_Customer: duplicate Customer_ID\"\n",
+					"assert duplicates(dim_customer, [\"Customer_SK\"]) == 0, \"Dim_Customer: duplicate Customer_SK\"\n",
+					"assert duplicates(dim_store.filter(\"Store_SK <> -1\"), [\"Store_ID\"]) == 0, \"Dim_Store: duplicate Store_ID\"\n",
+					"assert duplicates(dim_store, [\"Store_SK\"]) == 0, \"Dim_Store: duplicate Store_SK\"\n",
+					"assert duplicates(dim_product.filter(\"Product_SK <> -1\"), [\"Product_ID\"]) == 0, \"Dim_Product: duplicate Product_ID\"\n",
+					"assert duplicates(dim_product, [\"Product_SK\"]) == 0, \"Dim_Product: duplicate Product_SK\"\n",
+					"dim_customer = dim_customer.filter(\"Customer_SK <> -1\")   # Unknown member is assigned by coalesce, not by joining\n",
+					"dim_store = dim_store.filter(\"Store_SK <> -1\")   # Unknown member is assigned by coalesce, not by joining\n",
+					"dim_product = dim_product.filter(\"Product_SK <> -1\")   # Unknown member is assigned by coalesce, not by joining"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 4) Transformations + SK Mapping + Creating the Fact (PySpark)"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"KEEP_ORPHAN_LINES = True      # False = drop lines whose order is not in the header table\n",
+					"\n",
+					"# Date_SK = YYYYMMDD integer (as defined in the Gold schema). Missing date -> -1 (Unknown)\n",
+					"def date_sk(col_name):\n",
+					"    return F.coalesce(F.date_format(F.col(col_name), \"yyyyMMdd\").cast(\"int\"), F.lit(-1))\n",
+					"\n",
+					"# Take only the needed header columns (one row per order, so the join cannot multiply lines)\n",
+					"header = orders.select(\"Order_ID\", \"Order_Datetime\", \"Customer_ID\", \"Store_ID\")\n",
+					"lines = items.join(header, \"Order_ID\", \"left\" if KEEP_ORPHAN_LINES else \"inner\")\n",
+					"\n",
+					"fact = (lines\n",
+					"    # Surrogate key mapping\n",
+					"    .join(dim_customer, \"Customer_ID\", \"left\")\n",
+					"    .join(dim_store, \"Store_ID\", \"left\")\n",
+					"    .join(dim_product, \"Product_ID\", \"left\")\n",
+					"    # Create final gold fact table columns\n",
+					"    .select(\n",
+					"        \"Order_ID\",                                           # degenerate dimension\n",
+					"        F.col(\"Line_No\").cast(\"int\").alias(\"Line_No\"),        # degenerate dimension\n",
+					"        date_sk(\"Order_Datetime\").alias(\"Order_Date_SK\"),\n",
+					"        F.coalesce(\"Customer_SK\", F.lit(-1)).cast(\"int\").alias(\"Customer_SK\"),\n",
+					"        F.coalesce(\"Product_SK\", F.lit(-1)).cast(\"int\").alias(\"Product_SK\"),\n",
+					"        F.coalesce(\"Store_SK\", F.lit(-1)).cast(\"int\").alias(\"Store_SK\"),\n",
+					"        F.col(\"Quantity\").cast(\"int\").alias(\"Quantity\"),\n",
+					"        F.col(\"Unit_Price\").cast(\"decimal(10,2)\").alias(\"Unit_Price\"),     # price at time of sale\n",
+					"        (F.col(\"Quantity\") * F.col(\"Unit_Price\")).cast(\"decimal(12,2)\").alias(\"Line_Sales_Amount\"),\n",
+					"    ))\n",
+					"fact.cache()\n",
+					"if KEEP_ORPHAN_LINES:\n",
+					"    assert fact.count() == items.count(), \"Row count changed: check joins\"\n",
+					"fact.show(5)"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 5) SQL Version"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Register the inputs as temporary SQL views\n",
+					"items.createOrReplaceTempView(\"v_items\")\n",
+					"orders.createOrReplaceTempView(\"v_orders\")\n",
+					"dim_customer.createOrReplaceTempView(\"v_dim_customer\")\n",
+					"dim_store.createOrReplaceTempView(\"v_dim_store\")\n",
+					"dim_product.createOrReplaceTempView(\"v_dim_product\")\n",
+					"\n",
+					"join_type = \"LEFT JOIN\" if KEEP_ORPHAN_LINES else \"INNER JOIN\"\n",
+					"fact_sql = spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    i.Order_ID,\n",
+					"    CAST(i.Line_No AS INT) AS Line_No,\n",
+					"    COALESCE(CAST(date_format(o.Order_Datetime, 'yyyyMMdd') AS INT), -1) AS Order_Date_SK,\n",
+					"    CAST(COALESCE(c.Customer_SK, -1) AS INT) AS Customer_SK,\n",
+					"    CAST(COALESCE(p.Product_SK,  -1) AS INT) AS Product_SK,\n",
+					"    CAST(COALESCE(s.Store_SK,    -1) AS INT) AS Store_SK,\n",
+					"    CAST(i.Quantity AS INT) AS Quantity,\n",
+					"    CAST(i.Unit_Price AS DECIMAL(10,2)) AS Unit_Price,\n",
+					"    CAST(i.Quantity * i.Unit_Price AS DECIMAL(12,2)) AS Line_Sales_Amount\n",
+					"FROM v_items i\n",
+					"{join_type} v_orders o         ON i.Order_ID    = o.Order_ID     -- header: date, customer, store\n",
+					"LEFT JOIN v_dim_customer c     ON o.Customer_ID = c.Customer_ID\n",
+					"LEFT JOIN v_dim_store s        ON o.Store_ID    = s.Store_ID\n",
+					"LEFT JOIN v_dim_product p      ON i.Product_ID  = p.Product_ID\n",
+					"\"\"\")\n",
+					"assert fact.exceptAll(fact_sql).count() == 0 and fact_sql.exceptAll(fact).count() == 0\n",
+					"print(\"SQL = PySpark\")"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 6) Data Quality Checks"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"chk = items.join(orders.select(F.col(\"Order_ID\"), F.lit(1).alias(\"has_header\")), \"Order_ID\", \"left\")\n",
+					"rules = {\n",
+					"    \"ORPHAN_LINE_NO_HEADER\": \"has_header IS NULL\",\n",
+					"    \"NULL_UNIT_PRICE\":       \"Unit_Price IS NULL\",\n",
+					"    \"BAD_QUANTITY\":          \"Quantity IS NULL OR Quantity <= 0\",\n",
+					"    \"BAD_UNIT_PRICE\":        \"Unit_Price <= 0\",\n",
+					"}\n",
+					"issues = None\n",
+					"for name, condition in rules.items():\n",
+					"    part = chk.filter(condition).select(\"Order_ID\", \"Line_No\", F.lit(name).alias(\"Issue\"))\n",
+					"    issues = part if issues is None else issues.unionByName(part)\n",
+					"\n",
+					"write_gold(issues, \"_dq/fact_sales_issues\")\n",
+					"issues.groupBy(\"Issue\").count().orderBy(\"Issue\").show(truncate=False)"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 7) Create Final Gold"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Create final gold fact table\n",
+					"write_gold(fact, \"Fact_Sales\")\n",
+					"gold = read_gold(\"Fact_Sales\")\n",
+					"gold.printSchema()"
+				],
+				"execution_count": 9
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 8) Validation Queries"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"def total(df, c): return df.agg(F.sum(c)).first()[0]\n",
+					"\n",
+					"results = []   # (check name, actual, expected)\n",
+					"results.append((\"row count\", gold.count(), fact.count()))\n",
+					"results.append((\"duplicate grain\", duplicates(gold, ['Order_ID', 'Line_No']), 0))\n",
+					"results.append((\"SUM Quantity = silver\", total(gold, \"Quantity\"), total(items, \"Quantity\")))\n",
+					"if KEEP_ORPHAN_LINES:\n",
+					"    expected = items.withColumn(\"a\", F.col(\"Quantity\") * F.col(\"Unit_Price\"))\n",
+					"    results.append((\"SUM Line_Sales_Amount = silver\", total(gold, \"Line_Sales_Amount\"), total(expected, \"a\")))\n",
+					"results.append((\"Customer_SK exists in dimension\", gold.filter(\"Customer_SK <> -1\").join(dim_customer, \"Customer_SK\", \"left_anti\").count(), 0))\n",
+					"results.append((\"Store_SK exists in dimension\", gold.filter(\"Store_SK <> -1\").join(dim_store, \"Store_SK\", \"left_anti\").count(), 0))\n",
+					"results.append((\"Product_SK exists in dimension\", gold.filter(\"Product_SK <> -1\").join(dim_product, \"Product_SK\", \"left_anti\").count(), 0))\n",
+					"for c in ['Order_Date_SK']:\n",
+					"    results.append((f\"{c} inside 2024-01-01..2026-11-30 or -1\",\n",
+					"                    gold.filter(f\"{c} <> -1 AND {c} NOT BETWEEN 20240101 AND 20261130\").count(), 0))\n",
+					"\n",
+					"for name, actual, expected in results:\n",
+					"    print(\"PASS\" if actual == expected else \"FAIL\", \"|\", name, \"|\", actual, \"| expected\", expected)\n",
+					"assert all(a == e for _, a, e in results), \"Validation failed\""
+				],
+				"execution_count": 10
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Dim_Date must contain every date key used by the fact (including the -1 Unknown row)\n",
+					"dim_date = read_gold(\"Dim_Date\").select(\"Date_SK\")\n",
+					"for c in ['Order_Date_SK']:\n",
+					"    missing = gold.select(F.col(c).alias(\"Date_SK\")).distinct().join(dim_date, \"Date_SK\", \"left_anti\").count()\n",
+					"    assert missing == 0, f\"{c}: {missing} keys not in Dim_Date\"\n",
+					"\n",
+					"# Every dimension needs its Unknown member (SK = -1), otherwise Power BI shows a blank row\n",
+					"for dim, sk in [('Dim_Customer', 'Customer_SK'), ('Dim_Store', 'Store_SK'), ('Dim_Date', 'Date_SK'), ('Dim_Product', 'Product_SK')]:\n",
+					"    assert read_gold(dim).filter(f\"{sk} = -1\").count() == 1, f\"{dim} has no -1 row\"\n",
+					"print(\"Dimension coverage OK\")"
+				],
+				"execution_count": 11
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## Power BI reference numbers"
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"gold.agg(F.count(\"*\").alias(\"Lines\"), F.countDistinct(\"Order_ID\").alias(\"Orders\"),\n",
+					"         F.sum(\"Quantity\").alias(\"Units\"), F.sum(\"Line_Sales_Amount\").alias(\"Sales\")).show()\n",
+					"gold.join(read_silver(\"product_catalog\").join(dim_product, \"Product_ID\").select(\"Product_SK\", \"Category\"), \"Product_SK\", \"left\") \\\n",
+					"    .groupBy(\"Category\").agg(F.sum(\"Line_Sales_Amount\").alias(\"Sales\")).orderBy(\"Category\").show()"
+				],
+				"execution_count": 12
+			}
+		]
+	}
+}

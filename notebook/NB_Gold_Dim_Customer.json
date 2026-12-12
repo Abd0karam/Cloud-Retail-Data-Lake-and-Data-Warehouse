@@ -1,0 +1,436 @@
+{
+	"name": "NB_Gold_Dim_Customer",
+	"properties": {
+		"folder": {
+			"name": "03_Gold"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "29299e0d-6e87-409d-8540-1985d2b3a910"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "markdown",
+				"source": [
+					"# Dim_Customer — Synapse Spark SQL"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 0) Gold database"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- Create the Gold database once (a lake database that holds the dimension tables)\n",
+					"CREATE DATABASE IF NOT EXISTS gold"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 1) CREATE TABLE\n",
+					"**ماذا؟** عرّفنا هيكل الجدول. **لماذا؟** تثبيت الأنواع وDelta بتمنع NULL في الـ SK والـ NK. **اختبار:** `DESCRIBE TABLE`."
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- Create the customer dimension as a Delta table in the Gold layer\n",
+					"CREATE TABLE IF NOT EXISTS gold.Dim_Customer (\n",
+					"    -- Surrogate key: warehouse-generated integer used for joins in Fact tables (Fact_Sales, Fact_Support_Case)\n",
+					"    Customer_SK INT NOT NULL,\n",
+					"    -- Natural key: original business key from the source system (e.g. CUS-000001), kept for traceability and loading\n",
+					"    Customer_ID STRING NOT NULL,\n",
+					"    -- Customer full name as it appears in Silver (NULL is kept as NULL)\n",
+					"    Customer_Name STRING,\n",
+					"    -- Customer email address\n",
+					"    Email STRING,\n",
+					"    -- Customer country (NULL is kept as NULL)\n",
+					"    Country STRING,\n",
+					"    -- Customer preferred language\n",
+					"    Preferred_Language STRING,\n",
+					"    -- Date the customer signed up (NULL is kept as NULL)\n",
+					"    Signup_Date DATE\n",
+					")\n",
+					"USING DELTA\n",
+					"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Customer'"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 2) Unknown row"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- Insert the Unknown member (SK = -1) only if it does not exist yet, so the script is safe to re-run\n",
+					"INSERT INTO gold.Dim_Customer\n",
+					"    (Customer_SK, Customer_ID, Customer_Name, Email, Country, Preferred_Language, Signup_Date)\n",
+					"SELECT\n",
+					"    -1,                      -- Reserved surrogate key for the unknown member\n",
+					"    'UNKNOWN',               -- Natural key placeholder (not NULL, cannot clash with real IDs)\n",
+					"    'Unknown',  -- Display label for reports\n",
+					"    CAST(NULL AS STRING),\n",
+					"    CAST(NULL AS STRING),\n",
+					"    CAST(NULL AS STRING),\n",
+					"    CAST(NULL AS DATE)\n",
+					"FROM (SELECT 1 AS x) AS one\n",
+					"WHERE NOT EXISTS (SELECT 1 FROM gold.Dim_Customer WHERE Customer_SK = -1)"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 3) Insert new rows"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- Insert rows that exist in Silver but not yet in Gold (the whole table on first load)\n",
+					"INSERT INTO gold.Dim_Customer\n",
+					"    (Customer_SK, Customer_ID, Customer_Name, Email, Country, Preferred_Language, Signup_Date)\n",
+					"SELECT\n",
+					"    -- Create surrogate key for warehouse joins: continue after the current maximum SK (never reuse numbers)\n",
+					"    m.Max_SK + ROW_NUMBER() OVER (ORDER BY s.Customer_ID) AS Customer_SK,\n",
+					"    -- Original business key from the source system\n",
+					"    s.Customer_ID,\n",
+					"    -- Descriptive attributes copied as-is (NULLs preserved)\n",
+					"    s.Customer_Name,\n",
+					"    s.Email,\n",
+					"    s.Country,\n",
+					"    s.Preferred_Language,\n",
+					"    s.Signup_Date\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry` AS s\n",
+					"-- Current highest SK in Gold (at least 0, because the Unknown row uses -1)\n",
+					"CROSS JOIN (\n",
+					"    SELECT GREATEST(COALESCE(MAX(Customer_SK), 0), 0) AS Max_SK\n",
+					"    FROM gold.Dim_Customer\n",
+					") AS m\n",
+					"-- Keep only keys that do not exist in Gold yet\n",
+					"LEFT ANTI JOIN gold.Dim_Customer AS d\n",
+					"    ON d.Customer_ID = s.Customer_ID\n",
+					"-- Safety guard: a dimension row must have a business key\n",
+					"WHERE s.Customer_ID IS NOT NULL"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 4) SCD Type 1 update"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- SCD Type 1: overwrite attributes of existing rows when anything changed in Silver\n",
+					"MERGE INTO gold.Dim_Customer AS tgt\n",
+					"USING delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry` AS src\n",
+					"    ON tgt.Customer_ID = src.Customer_ID\n",
+					"-- NULL-safe comparison (<=>) so NULL vs NULL is treated as 'no change'\n",
+					"WHEN MATCHED AND (\n",
+					"    NOT (tgt.Customer_Name <=> src.Customer_Name)\n",
+					"    OR NOT (tgt.Email <=> src.Email)\n",
+					"    OR NOT (tgt.Country <=> src.Country)\n",
+					"    OR NOT (tgt.Preferred_Language <=> src.Preferred_Language)\n",
+					"    OR NOT (tgt.Signup_Date <=> src.Signup_Date)\n",
+					") THEN UPDATE SET\n",
+					"    Customer_Name = src.Customer_Name,\n",
+					"    Email = src.Email,\n",
+					"    Country = src.Country,\n",
+					"    Preferred_Language = src.Preferred_Language,\n",
+					"    Signup_Date = src.Signup_Date\n",
+					"-- Customer_SK and Customer_ID are never touched: the SK stays stable"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 5) Validation"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V1**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V1: Row count. Gold must equal Silver + 1 (the Unknown row)\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry`) AS Silver_Rows,  -- expected 37,985\n",
+					"    (SELECT COUNT(*) FROM gold.Dim_Customer) AS Gold_Rows       -- expected 37,986"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V2**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V2: Surrogate key must be unique. Expected 0\n",
+					"SELECT COUNT(*) - COUNT(DISTINCT Customer_SK) AS Duplicate_SK\n",
+					"FROM gold.Dim_Customer"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V3**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V3: Natural key must be unique. Expected: no rows returned\n",
+					"SELECT Customer_ID, COUNT(*) AS Cnt\n",
+					"FROM gold.Dim_Customer\n",
+					"GROUP BY Customer_ID\n",
+					"HAVING COUNT(*) > 1"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V4**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V4: Exactly one Unknown row. Expected 1\n",
+					"SELECT COUNT(*) AS Unknown_Rows\n",
+					"FROM gold.Dim_Customer\n",
+					"WHERE Customer_SK = -1 AND Customer_ID = 'UNKNOWN'"
+				],
+				"execution_count": 9
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V5**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V5: Silver keys missing from Gold. Expected 0\n",
+					"SELECT COUNT(*) AS Missing_In_Gold\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry` AS s\n",
+					"LEFT ANTI JOIN gold.Dim_Customer AS d ON d.Customer_ID = s.Customer_ID"
+				],
+				"execution_count": 10
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V6**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V6: Attribute mismatches between Silver and Gold (NULL-safe). Expected 0\n",
+					"SELECT COUNT(*) AS Mismatched_Rows\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry` AS s\n",
+					"JOIN gold.Dim_Customer AS d ON d.Customer_ID = s.Customer_ID\n",
+					"WHERE NOT (s.Customer_Name <=> d.Customer_Name)\n",
+					"   OR NOT (s.Email <=> d.Email)\n",
+					"   OR NOT (s.Country <=> d.Country)\n",
+					"   OR NOT (s.Preferred_Language <=> d.Preferred_Language)\n",
+					"   OR NOT (s.Signup_Date <=> d.Signup_Date)"
+				],
+				"execution_count": 11
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V7**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V7: NULLs must be preserved (Unknown row excluded). Expected: Customer_Name 57, Country 114, Signup_Date 494\n",
+					"SELECT\n",
+					"    SUM(CASE WHEN Customer_Name IS NULL THEN 1 ELSE 0 END) AS Null_Customer_Name,\n",
+					"    SUM(CASE WHEN Country IS NULL THEN 1 ELSE 0 END) AS Null_Country,\n",
+					"    SUM(CASE WHEN Signup_Date IS NULL THEN 1 ELSE 0 END) AS Null_Signup_Date\n",
+					"FROM gold.Dim_Customer\n",
+					"WHERE Customer_SK <> -1"
+				],
+				"execution_count": 12
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V8**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"-- V8: Relationship check before building Fact_Sales. Orders whose Customer_ID is blank or not found in the dimension will map to -1. Expected on current data: 298 (all blank IDs)\n",
+					"SELECT COUNT(*) AS Unmapped_Rows\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/order_transactions` AS o\n",
+					"LEFT JOIN gold.Dim_Customer AS d\n",
+					"    ON d.Customer_ID = NULLIF(TRIM(o.Customer_ID), '')\n",
+					"WHERE d.Customer_SK IS NULL"
+				],
+				"execution_count": 13
+			}
+		]
+	}
+}

@@ -1,0 +1,294 @@
+{
+	"name": "NB_Silver_Telephony_Daily_Scorecard_Archived",
+	"properties": {
+		"folder": {
+			"name": "Archive"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "6e8f8634-8ed9-45ff-9b79-5b2153c31e87"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "sql"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 01 Load Bronze Delta table into Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Bronze_Telephony_Daily_Scorecard AS\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/telephony_daily_scorecard`;"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 02 Preview Bronze data\n",
+					"SELECT *\n",
+					"FROM Bronze_Telephony_Daily_Scorecard\n",
+					"LIMIT 10;"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 03 Build Quarantine Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Quarantine_Telephony_Daily_Scorecard AS\n",
+					"SELECT DISTINCT\n",
+					"    UPPER(NULLIF(TRIM(CAST(agent_id AS STRING)), '')) AS Agent_ID,\n",
+					"    UPPER(NULLIF(TRIM(CAST(QueueID AS STRING)), '')) AS Queue_ID,\n",
+					"    NULLIF(TRIM(CAST(Date AS STRING)), '') AS Raw_Date,\n",
+					"    TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(Offered AS STRING)), ',', '.') AS DOUBLE) AS INT) AS Offered,\n",
+					"    TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(Inbound_Phone_logs AS STRING)), ',', '.') AS DOUBLE) AS INT) AS Inbound_Phone_Logs,\n",
+					"    TRY_CAST(snapshot_datetime AS TIMESTAMP) AS Snapshot_Datetime,\n",
+					"    'Inbound_Phone_Logs > Offered' AS Quarantine_Reason\n",
+					"FROM Bronze_Telephony_Daily_Scorecard\n",
+					"WHERE TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(Inbound_Phone_logs AS STRING)), ',', '.') AS DOUBLE) AS INT)\n",
+					"    > TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(Offered AS STRING)), ',', '.') AS DOUBLE) AS INT);"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 04 Clean and transform Silver Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Telephony_Daily_Scorecard_Cleaned AS\n",
+					"WITH Agent_Lookup AS (\n",
+					"    SELECT DISTINCT\n",
+					"        UPPER(TRIM(CAST(agent_id AS STRING))) AS Agent_ID,\n",
+					"        NULLIF(TRIM(CAST(AgentName AS STRING)), '') AS Agent_Name\n",
+					"    FROM Bronze_Telephony_Daily_Scorecard\n",
+					"    WHERE NULLIF(TRIM(CAST(agent_id AS STRING)), '') IS NOT NULL\n",
+					"      AND NULLIF(TRIM(CAST(AgentName AS STRING)), '') IS NOT NULL\n",
+					"),\n",
+					"Cleaned_Rows AS (\n",
+					"    SELECT\n",
+					"        COALESCE(UPPER(NULLIF(TRIM(CAST(t.agent_id AS STRING)), '')), By_Name.Agent_ID) AS Agent_ID,\n",
+					"        UPPER(NULLIF(TRIM(CAST(t.QueueID AS STRING)), '')) AS Queue_ID,\n",
+					"        NULLIF(TRIM(CAST(t.Site AS STRING)), '') AS Site,\n",
+					"        NULLIF(TRIM(CAST(t.Country AS STRING)), '') AS Country,\n",
+					"        NULLIF(TRIM(CAST(t.Language AS STRING)), '') AS Language,\n",
+					"        COALESCE(NULLIF(TRIM(CAST(t.AgentName AS STRING)), ''), By_ID.Agent_Name) AS Agent_Name,\n",
+					"        NULLIF(TRIM(CAST(t.Team_Leader AS STRING)), '') AS Team_Leader,\n",
+					"        NULLIF(TRIM(CAST(t.LOB AS STRING)), '') AS LOB,\n",
+					"        NULLIF(TRIM(CAST(t.Account_Manger AS STRING)), '') AS Account_Manager,\n",
+					"\n",
+					"        COALESCE(\n",
+					"            CAST(TRY_TO_TIMESTAMP(TRIM(CAST(t.Date AS STRING)), 'MM-dd-yy') AS DATE),\n",
+					"            TRY_CAST(TRIM(CAST(t.Date AS STRING)) AS DATE),\n",
+					"            DATE_SUB(TRY_CAST(t.snapshot_datetime AS DATE), 1)\n",
+					"        ) AS Date,\n",
+					"\n",
+					"        TRY_CAST(REPLACE(TRIM(CAST(t.RingTime AS STRING)), ',', '.') AS DECIMAL(10, 2)) AS Ring_Time,\n",
+					"        TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(t.Offered AS STRING)), ',', '.') AS DOUBLE) AS INT) AS Offered,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.AHT AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.AHT AS STRING)), ':')[1] AS INT) AS AHT_Mins,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.TalkTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.TalkTime AS STRING)), ':')[1] AS INT) AS Talk_Time_Mins,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.WrapTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.WrapTime AS STRING)), ':')[1] AS INT) AS Wrap_Time_Mins,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.HoldTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.HoldTime AS STRING)), ':')[1] AS INT) AS Hold_Time_Mins,\n",
+					"\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.Outbound AS STRING)) AS DOUBLE) AS INT) AS Outbound,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.OutboundTalkTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.OutboundTalkTime AS STRING)), ':')[1] AS INT) AS Outbound_Talk_Time_Mins,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.OutboundWrapTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.OutboundWrapTime AS STRING)), ':')[1] AS INT) AS Outbound_Wrap_Time_Mins,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.OutboundHoldTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.OutboundHoldTime AS STRING)), ':')[1] AS INT) AS Outbound_Hold_Time_Mins,\n",
+					"\n",
+					"        TRY_CAST(SPLIT(TRIM(CAST(t.Outbound_Aht AS STRING)), ':')[0] AS INT) * 60\n",
+					"            + TRY_CAST(SPLIT(TRIM(CAST(t.Outbound_Aht AS STRING)), ':')[1] AS INT) AS Outbound_AHT_Mins,\n",
+					"\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.Total_Calls_Transferred_to_IVR AS STRING)) AS DOUBLE) AS INT) AS Total_Calls_Transferred_To_IVR,\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.NPS_Blank AS STRING)) AS DOUBLE) AS INT) AS NPS_Blank,\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.Promoters AS STRING)) AS DOUBLE) AS INT) AS Promoters,\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.Passives AS STRING)) AS DOUBLE) AS INT) AS Passives,\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.Detractors AS STRING)) AS DOUBLE) AS INT) AS Detractors,\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.E_mails_Out AS STRING)) AS DOUBLE) AS INT) AS E_Mails_Out,\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.Inbound_Phone_logs AS STRING)) AS DOUBLE) AS INT) AS Inbound_Phone_Logs,\n",
+					"        TRY_CAST(TRY_CAST(TRIM(CAST(t.outbound_Phone_logs AS STRING)) AS DOUBLE) AS INT) AS Outbound_Phone_Logs,\n",
+					"        TRY_CAST(t.snapshot_datetime AS TIMESTAMP) AS Snapshot_Datetime,\n",
+					"        NULLIF(TRIM(CAST(t.batch_id AS STRING)), '') AS Batch_ID\n",
+					"    FROM Bronze_Telephony_Daily_Scorecard t\n",
+					"    LEFT JOIN Agent_Lookup By_ID\n",
+					"        ON UPPER(TRIM(CAST(t.agent_id AS STRING))) = By_ID.Agent_ID\n",
+					"    LEFT JOIN Agent_Lookup By_Name\n",
+					"        ON NULLIF(TRIM(CAST(t.AgentName AS STRING)), '') = By_Name.Agent_Name\n",
+					"    WHERE TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(t.Inbound_Phone_logs AS STRING)), ',', '.') AS DOUBLE) AS INT)\n",
+					"       <= TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(t.Offered AS STRING)), ',', '.') AS DOUBLE) AS INT)\n",
+					"),\n",
+					"Latest_Wins AS (\n",
+					"    SELECT *,\n",
+					"           ROW_NUMBER() OVER (\n",
+					"               PARTITION BY Agent_ID, Date\n",
+					"               ORDER BY Snapshot_Datetime DESC\n",
+					"           ) AS Row_Num\n",
+					"    FROM Cleaned_Rows\n",
+					"    WHERE Agent_ID IS NOT NULL\n",
+					"      AND Date IS NOT NULL\n",
+					")\n",
+					"SELECT\n",
+					"    Agent_ID, Queue_ID, Site, Country, Language, Agent_Name, Team_Leader, LOB, Account_Manager, Date,\n",
+					"    Ring_Time, Offered, AHT_Mins, Talk_Time_Mins, Wrap_Time_Mins, Hold_Time_Mins,\n",
+					"    Outbound, Outbound_Talk_Time_Mins, Outbound_Wrap_Time_Mins, Outbound_Hold_Time_Mins, Outbound_AHT_Mins,\n",
+					"    Total_Calls_Transferred_To_IVR, NPS_Blank, Promoters, Passives, Detractors,\n",
+					"    E_Mails_Out, Inbound_Phone_Logs, Outbound_Phone_Logs, Snapshot_Datetime, Batch_ID\n",
+					"FROM Latest_Wins\n",
+					"WHERE Row_Num = 1;"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 05 Validate cleaned data\n",
+					"WITH DuplicateKeys AS (\n",
+					"    SELECT Agent_ID, Date\n",
+					"    FROM Silver_Telephony_Daily_Scorecard_Cleaned\n",
+					"    GROUP BY Agent_ID, Date\n",
+					"    HAVING COUNT(*) > 1\n",
+					")\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM Quarantine_Telephony_Daily_Scorecard) AS Quarantine_Rows,\n",
+					"    COUNT(*) AS Silver_Rows,\n",
+					"    (SELECT COUNT(*) FROM DuplicateKeys) AS Duplicate_Agent_Dates,\n",
+					"    SUM(CASE WHEN Agent_ID IS NULL THEN 1 ELSE 0 END) AS Missing_Agent_IDs,\n",
+					"    SUM(CASE WHEN Agent_Name IS NULL THEN 1 ELSE 0 END) AS Missing_Agent_Names,\n",
+					"    SUM(CASE WHEN Date IS NULL THEN 1 ELSE 0 END) AS Missing_Dates\n",
+					"FROM Silver_Telephony_Daily_Scorecard_Cleaned;"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 06 Write Quarantine Delta (Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/telephony_daily_scorecard`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT * FROM Quarantine_Telephony_Daily_Scorecard;"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 07 Write Silver Delta (Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/telephony_daily_scorecard`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT * FROM Silver_Telephony_Daily_Scorecard_Cleaned;"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 08 Verify final saved Silver and Quarantine counts\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/telephony_daily_scorecard`) AS Final_Quarantine_Rows,\n",
+					"    (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/telephony_daily_scorecard`) AS Final_Silver_Rows;"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 09 Display sample from final Silver table\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/telephony_daily_scorecard`\n",
+					"ORDER BY Date DESC, Agent_ID\n",
+					"LIMIT 20;"
+				],
+				"execution_count": 9
+			}
+		]
+	}
+}

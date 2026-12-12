@@ -1,0 +1,206 @@
+{
+	"name": "NB_Bronze_Incremental_Load",
+	"properties": {
+		"folder": {
+			"name": "01_Bronze"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "c019be2f-2733-4d1e-aa99-48b35fd0a954"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"# 1. STORAGE CONFIGURATION\n",
+					"\n",
+					"STORAGE_ACCOUNT = \"dataengteam\"\n",
+					"FILESYSTEM = \"workspace\"\n",
+					"\n",
+					"BASE_PATH = (\n",
+					"    f\"abfss://{FILESYSTEM}@\"\n",
+					"    f\"{STORAGE_ACCOUNT}.dfs.core.windows.net/\"\n",
+					"    \"CloudRetailDataLake\"\n",
+					")\n",
+					"\n",
+					"LANDING_PATH = f\"{BASE_PATH}/landing/retail\"\n",
+					"BRONZE_PATH = f\"{BASE_PATH}/bronze\"\n",
+					"\n",
+					"print(\"Storage configuration completed.\")\n",
+					"print(\"Landing:\", LANDING_PATH)\n",
+					"print(\"Bronze:\", BRONZE_PATH)"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# 2. TABLE CONFIGURATION\n",
+					"\n",
+					"TABLES = [\n",
+					"    \"after_sales_case_log\",\n",
+					"    \"chat_log\",\n",
+					"    \"customer_registry\",\n",
+					"    \"email_handling_log\",\n",
+					"    \"order_items_data\",\n",
+					"    \"order_transactions\",\n",
+					"    \"org_reporting_structure\",\n",
+					"    \"product_catalog\",\n",
+					"    \"queue_setup\",\n",
+					"    \"storefront_registry\",\n",
+					"    \"telephony_daily_scorecard\",\n",
+					"    \"workforce_roster\"\n",
+					"]\n",
+					"\n",
+					"print(f\"Number of tables configured: {len(TABLES)}\")\n",
+					"\n",
+					"for table in TABLES:\n",
+					"    print(table)"
+				],
+				"execution_count": 9
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# 3. LANDING-TO-BRONZE TABLE MAPPING\n",
+					"\n",
+					"TABLE_MAPPING = {\n",
+					"    \"after_sales_case_log\": \"After_Sales_Case_Log.parquet\",\n",
+					"    \"chat_log\": \"Chat_Log.parquet\",\n",
+					"    \"customer_registry\": \"Customer_Registry.parquet\",\n",
+					"    \"email_handling_log\": \"Email_Handling_Log.parquet\",\n",
+					"    \"order_items_data\": \"Order_Items_Data.parquet\",\n",
+					"    \"order_transactions\": \"Order_Transactions.parquet\",\n",
+					"    \"org_reporting_structure\": \"Org_Reporting_Structure.parquet\",\n",
+					"    \"product_catalog\": \"Product_Catalog.parquet\",\n",
+					"    \"queue_setup\": \"Queue_Setup.parquet\",\n",
+					"    \"storefront_registry\": \"Storefront_Registry.parquet\",\n",
+					"    \"telephony_daily_scorecard\": \"Telephony_Daily_Scorecard.parquet\",\n",
+					"    \"workforce_roster\": \"Workforce_Roster.parquet\"\n",
+					"}\n",
+					"\n",
+					"print(f\"Configured mappings: {len(TABLE_MAPPING)}\")"
+				],
+				"execution_count": 11
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false
+				},
+				"source": [
+					"# 4. READ AND INSPECT TABLES\n",
+					"#MAnual test not to be rerun #FROZEN\n",
+					"\n",
+					"# Select one table for our initial test\n",
+					"table_name = \"customer_registry\"\n",
+					"\n",
+					"# Get corresponding Landing and Bronze paths\n",
+					"landing_file = TABLE_MAPPING[table_name]\n",
+					"\n",
+					"landing_path = f\"{LANDING_PATH}/{landing_file}\"\n",
+					"bronze_path = f\"{BRONZE_PATH}/{table_name}\"\n",
+					"\n",
+					"# Read both datasets\n",
+					"landing_df = spark.read.parquet(landing_path)\n",
+					"bronze_df = spark.read.format(\"delta\").load(bronze_path)\n",
+					"\n",
+					"# Display row counts\n",
+					"print(\"Landing rows:\", landing_df.count())\n",
+					"print(\"Bronze rows:\", bronze_df.count())\n",
+					"\n",
+					"# Display schemas\n",
+					"print(\"\\nLANDING SCHEMA\")\n",
+					"landing_df.printSchema()\n",
+					"\n",
+					"print(\"\\nBRONZE SCHEMA\")\n",
+					"bronze_df.printSchema()"
+				],
+				"execution_count": 12
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# 5. PREPARE DATA AND CALCULATE ROW HASHES\n",
+					"\n",
+					"from pyspark.sql import functions as F\n",
+					"\n",
+					"#were defined in previos frozen cell\n",
+					"landing_df = spark.read.parquet(landing_path)\n",
+					"bronze_df = spark.read.format(\"delta\").load(bronze_path)\n",
+					"\n",
+					"# Business columns only (exclude Bronze metadata)\n",
+					"business_columns = landing_df.columns # excludes metadata like ingest_timestamp\n",
+					"\n",
+					"# Calculate row hashes\n",
+					"landing_hashed = landing_df.withColumn(\n",
+					"    \"_row_hash\",\n",
+					"    F.sha2(\n",
+					"        F.to_json(F.struct(*[F.col(c) for c in business_columns])),\n",
+					"        256\n",
+					"    )\n",
+					")\n",
+					"\n",
+					"bronze_hashed = bronze_df.withColumn(\n",
+					"    \"_row_hash\",\n",
+					"    F.sha2(\n",
+					"        F.to_json(F.struct(*[F.col(c) for c in business_columns])),\n",
+					"        256\n",
+					"    )\n",
+					")\n",
+					"\n",
+					"print(\"Hash calculation completed\")\n",
+					"\n",
+					"landing_hashed.select(\"_row_hash\").show(5, truncate=False)\n",
+					"bronze_hashed.select(\"_row_hash\").show(5, truncate=False)"
+				]
+			}
+		]
+	}
+}

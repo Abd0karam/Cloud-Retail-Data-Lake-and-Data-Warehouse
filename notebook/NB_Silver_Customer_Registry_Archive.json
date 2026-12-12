@@ -1,0 +1,225 @@
+{
+	"name": "NB_Silver_Customer_Registry_Archive",
+	"properties": {
+		"folder": {
+			"name": "Archive"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "e0f437bd-373a-44d8-8641-b52a6db74612"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "sql"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"CREATE OR REPLACE TEMP VIEW Bronze_Customer_Registry AS\n",
+					"\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/customer_registry`;"
+				],
+				"execution_count": 15
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 02 Read the Bronze Delta table directly from ADLS Gen2\n",
+					"\n",
+					"SELECT *\n",
+					"FROM Bronze_Customer_Registry\n",
+					"LIMIT 5;"
+				],
+				"execution_count": 16
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 03 Clean and transform\n",
+					"\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Customer_Registry_Cleaned AS\n",
+					"\n",
+					"SELECT DISTINCT\n",
+					"\n",
+					"    NULLIF(TRIM(customerId), '') AS Customer_ID,\n",
+					"\n",
+					"    NULLIF(TRIM(customer_name), '') AS Customer_Name,\n",
+					"\n",
+					"    LOWER(NULLIF(TRIM(Email), '')) AS Email,\n",
+					"\n",
+					"    NULLIF(TRIM(country), '') AS Country,\n",
+					"\n",
+					"    NULLIF(TRIM(preferred_language), '') AS Preferred_Language,\n",
+					"\n",
+					"    CAST(\n",
+					"        COALESCE(\n",
+					"            TRY_TO_TIMESTAMP(TRIM(signupDate), 'yyyy-MM-dd'),\n",
+					"            TRY_TO_TIMESTAMP(TRIM(signupDate), 'dd/MM/yyyy')\n",
+					"        ) AS DATE\n",
+					"    ) AS Signup_Date\n",
+					"\n",
+					"FROM Bronze_Customer_Registry;"
+				],
+				"execution_count": 18
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 04 Validate cleaned data\n",
+					"\n",
+					"WITH DuplicateIDs AS (\n",
+					"\n",
+					"    SELECT Customer_ID\n",
+					"    FROM Silver_Customer_Registry_Cleaned\n",
+					"    GROUP BY Customer_ID\n",
+					"    HAVING COUNT(*) > 1\n",
+					"\n",
+					")\n",
+					"\n",
+					"SELECT\n",
+					"\n",
+					"    COUNT(*) AS Total_Rows,\n",
+					"\n",
+					"    COUNT(DISTINCT Customer_ID) AS Unique_Customer_IDs,\n",
+					"\n",
+					"    (SELECT COUNT(*) FROM DuplicateIDs) AS Duplicate_Customer_IDs,\n",
+					"\n",
+					"    SUM(CASE WHEN Customer_ID IS NULL THEN 1 ELSE 0 END)\n",
+					"        AS Missing_Customer_IDs,\n",
+					"\n",
+					"    SUM(CASE WHEN Customer_Name IS NULL THEN 1 ELSE 0 END)\n",
+					"        AS Missing_Customer_Names,\n",
+					"\n",
+					"    SUM(CASE WHEN Email IS NULL THEN 1 ELSE 0 END)\n",
+					"        AS Missing_Emails,\n",
+					"\n",
+					"    SUM(CASE WHEN Country IS NULL THEN 1 ELSE 0 END)\n",
+					"        AS Missing_Countries,\n",
+					"\n",
+					"    SUM(CASE WHEN Preferred_Language IS NULL THEN 1 ELSE 0 END)\n",
+					"        AS Missing_Preferred_Languages,\n",
+					"\n",
+					"    SUM(CASE WHEN Signup_Date IS NULL THEN 1 ELSE 0 END)\n",
+					"        AS Missing_Signup_Dates\n",
+					"\n",
+					"FROM Silver_Customer_Registry_Cleaned;"
+				],
+				"execution_count": 19
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 05 Write Silver Delta (Full Load)\n",
+					"\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry`\n",
+					"\n",
+					"USING DELTA\n",
+					"\n",
+					"AS\n",
+					"\n",
+					"SELECT *\n",
+					"FROM Silver_Customer_Registry_Cleaned;"
+				],
+				"execution_count": 21
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- display first 50 rows for checking\n",
+					"\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry`\n",
+					"LIMIT 50;"
+				],
+				"execution_count": 22
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- verifying input and output row counts\n",
+					"\n",
+					"SELECT\n",
+					"    COUNT(*) AS Total_Rows,\n",
+					"    COUNT(DISTINCT Customer_ID) AS Unique_Customers,\n",
+					"    COUNT(*) - COUNT(DISTINCT Customer_ID) AS Duplicate_IDs\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/customer_registry`;"
+				],
+				"execution_count": 23
+			}
+		]
+	}
+}

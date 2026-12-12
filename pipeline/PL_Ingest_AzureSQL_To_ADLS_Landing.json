@@ -1,0 +1,246 @@
+{
+	"name": "PL_Ingest_AzureSQL_To_ADLS_Landing",
+	"properties": {
+		"description": "Extracts source data from the Azure SQL Database (RetailSourceDB) and ingests it into the Azure Data Lake Storage Gen2 Landing layer using Azure Synapse Pipelines. This pipeline orchestrates the initial data ingestion process, preserving the source data for subsequent Bronze, Silver, and Gold layer transformations.",
+		"activities": [
+			{
+				"name": "ForEach_SourceTable",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "Lookup_Watermark_Config",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('Lookup_Watermark_Config').output.value",
+						"type": "Expression"
+					},
+					"isSequential": false,
+					"batchCount": 4,
+					"activities": [
+						{
+							"name": "Copy_Delta_To_Landing",
+							"type": "Copy",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "AzureSqlSource",
+									"sqlReaderQuery": {
+										"value": "SELECT *\nFROM [@{item().schema_name}].[@{item().table_name}]\nWHERE watermark_last_modified_at > '@{item().last_watermark}'\n  AND watermark_last_modified_at <= '@{item().run_watermark}'",
+										"type": "Expression"
+									},
+									"queryTimeout": "02:00:00",
+									"partitionOption": "None"
+								},
+								"sink": {
+									"type": "ParquetSink",
+									"storeSettings": {
+										"type": "AzureBlobFSWriteSettings"
+									},
+									"formatSettings": {
+										"type": "ParquetWriteSettings"
+									}
+								},
+								"enableStaging": false,
+								"translator": {
+									"type": "TabularTranslator",
+									"typeConversion": true,
+									"typeConversionSettings": {
+										"allowDataTruncation": true,
+										"treatBooleanAsNumber": false
+									}
+								}
+							},
+							"inputs": [
+								{
+									"referenceName": "RetailSoureDB",
+									"type": "DatasetReference",
+									"parameters": {
+										"TableName": {
+											"value": "@item().table_name",
+											"type": "Expression"
+										}
+									}
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "parquetfiles",
+									"type": "DatasetReference",
+									"parameters": {
+										"TableName": {
+											"value": "@item().table_name",
+											"type": "Expression"
+										},
+										"RunId": {
+											"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+											"type": "Expression"
+										},
+										"FileName": "delta.parquet"
+									}
+								}
+							]
+						},
+						{
+							"name": "Copy_Keys_To_Landing",
+							"type": "Copy",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "AzureSqlSource",
+									"sqlReaderQuery": {
+										"value": "SELECT DISTINCT [@{item().pk_column}]\nFROM [@{item().schema_name}].[@{item().table_name}]",
+										"type": "Expression"
+									},
+									"queryTimeout": "02:00:00",
+									"partitionOption": "None"
+								},
+								"sink": {
+									"type": "ParquetSink",
+									"storeSettings": {
+										"type": "AzureBlobFSWriteSettings"
+									},
+									"formatSettings": {
+										"type": "ParquetWriteSettings"
+									}
+								},
+								"enableStaging": false,
+								"translator": {
+									"type": "TabularTranslator",
+									"typeConversion": true,
+									"typeConversionSettings": {
+										"allowDataTruncation": true,
+										"treatBooleanAsNumber": false
+									}
+								}
+							},
+							"inputs": [
+								{
+									"referenceName": "RetailSoureDB",
+									"type": "DatasetReference",
+									"parameters": {
+										"TableName": {
+											"value": "@item().table_name",
+											"type": "Expression"
+										}
+									}
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "parquetfiles",
+									"type": "DatasetReference",
+									"parameters": {
+										"TableName": {
+											"value": "@item().table_name",
+											"type": "Expression"
+										},
+										"RunId": {
+											"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+											"type": "Expression"
+										},
+										"FileName": "keys.parquet"
+									}
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"name": "Lookup_Watermark_Config",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": "SELECT\n    schema_name,\n    table_name,\n    pk_column,\n    CONVERT(VARCHAR(23), last_watermark, 121) AS last_watermark,\n    CONVERT(VARCHAR(23), SYSUTCDATETIME(), 121) AS run_watermark\nFROM etl_control.watermark_config\nWHERE is_active = 1;",
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "RetailSoureDB",
+						"type": "DatasetReference",
+						"parameters": {
+							"TableName": "watermark_config"
+						}
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "Update_Watermark_Config",
+				"type": "Script",
+				"dependsOn": [
+					{
+						"activity": "ForEach_SourceTable",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"linkedServiceName": {
+					"referenceName": "RetailSourceDB",
+					"type": "LinkedServiceReference"
+				},
+				"typeProperties": {
+					"scripts": [
+						{
+							"type": "Query",
+							"text": {
+								"value": "UPDATE etl_control.watermark_config\nSET last_watermark = CONVERT(DATETIME2(3), '@{activity('Lookup_Watermark_Config').output.value[0].run_watermark}', 121)\nWHERE is_active = 1;",
+								"type": "Expression"
+							}
+						}
+					],
+					"scriptBlockExecutionTimeout": "02:00:00"
+				}
+			}
+		],
+		"parameters": {
+			"p_run_id": {
+				"type": "string"
+			}
+		},
+		"annotations": [],
+		"lastPublishTime": "2026-12-09T17:48:24Z"
+	},
+	"type": "Microsoft.Synapse/workspaces/pipelines"
+}

@@ -1,0 +1,233 @@
+{
+	"name": "NB_Silver_Order_Items_Data_Archived",
+	"properties": {
+		"folder": {
+			"name": "Archive"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "1644f02a-a384-451c-b7d7-9fe0f0508f36"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "sql"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 01 Load Bronze Delta table into Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Bronze_Order_Items_Data AS\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/order_items_data`;"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 02 Preview Bronze data\n",
+					"SELECT *\n",
+					"FROM Bronze_Order_Items_Data\n",
+					"LIMIT 15;"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 03 Build Quarantine Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Quarantine_Order_Items_Data AS\n",
+					"SELECT DISTINCT\n",
+					"    UPPER(NULLIF(TRIM(CAST(OrderID AS STRING)), '')) AS Order_ID,\n",
+					"    TRY_CAST(TRIM(CAST(`LineNo` AS STRING)) AS INT) AS Line_No,\n",
+					"    UPPER(NULLIF(TRIM(CAST(ProductID AS STRING)), '')) AS Product_ID,\n",
+					"    TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(Quantity AS STRING)), ',', '') AS DOUBLE) AS INT) AS Quantity,\n",
+					"    CAST(unit_price AS STRING) AS Raw_Unit_Price,\n",
+					"    CASE\n",
+					"        WHEN NULLIF(TRIM(CAST(ProductID AS STRING)), '') IS NULL THEN 'Missing Product_ID'\n",
+					"        WHEN NULLIF(TRIM(CAST(Quantity AS STRING)), '') IS NULL THEN 'Missing Quantity'\n",
+					"        WHEN TRY_CAST(REPLACE(TRIM(CAST(Quantity AS STRING)), ',', '') AS DOUBLE) <= 0 THEN 'Negative or Zero Quantity'\n",
+					"    END AS Quarantine_Reason\n",
+					"FROM Bronze_Order_Items_Data\n",
+					"WHERE NULLIF(TRIM(CAST(ProductID AS STRING)), '') IS NULL\n",
+					"   OR NULLIF(TRIM(CAST(Quantity AS STRING)), '') IS NULL\n",
+					"   OR TRY_CAST(REPLACE(TRIM(CAST(Quantity AS STRING)), ',', '') AS DOUBLE) <= 0;"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 04 Clean and transform Silver Temp View\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Order_Items_Data_Cleaned AS\n",
+					"WITH Dedup_Items AS (\n",
+					"    SELECT DISTINCT\n",
+					"        UPPER(TRIM(CAST(OrderID AS STRING))) AS Order_ID,\n",
+					"        TRY_CAST(TRIM(CAST(`LineNo` AS STRING)) AS INT) AS Line_No,\n",
+					"        UPPER(TRIM(CAST(ProductID AS STRING))) AS Product_ID,\n",
+					"        TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(Quantity AS STRING)), ',', '') AS DOUBLE) AS INT) AS Quantity,\n",
+					"        UPPER(TRIM(\n",
+					"            REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(\n",
+					"                TRIM(CAST(unit_price AS STRING)),\n",
+					"            'USD', ''), 'EGP', ''), 'EUR', ''), '$', ''), '€', ''), '(', ''), ')', '')\n",
+					"        )) AS Clean_Price_Text\n",
+					"    FROM Bronze_Order_Items_Data\n",
+					"    WHERE NULLIF(TRIM(CAST(ProductID AS STRING)), '') IS NOT NULL\n",
+					"      AND NULLIF(TRIM(CAST(Quantity AS STRING)), '') IS NOT NULL\n",
+					"      AND TRY_CAST(REPLACE(TRIM(CAST(Quantity AS STRING)), ',', '') AS DOUBLE) > 0\n",
+					")\n",
+					"SELECT\n",
+					"    Order_ID,\n",
+					"    Line_No,\n",
+					"    Product_ID,\n",
+					"    Quantity,\n",
+					"    TRY_CAST(\n",
+					"        CASE\n",
+					"            WHEN Clean_Price_Text LIKE '%.%' THEN REPLACE(Clean_Price_Text, ',', '')\n",
+					"            ELSE REPLACE(Clean_Price_Text, ',', '.')\n",
+					"        END AS DECIMAL(10, 2)\n",
+					"    ) AS Unit_Price\n",
+					"FROM Dedup_Items;"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 05 Validate cleaned data\n",
+					"WITH DuplicateLines AS (\n",
+					"    SELECT Order_ID, Line_No\n",
+					"    FROM Silver_Order_Items_Data_Cleaned\n",
+					"    GROUP BY Order_ID, Line_No\n",
+					"    HAVING COUNT(*) > 1\n",
+					")\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM Quarantine_Order_Items_Data) AS Quarantine_Rows,\n",
+					"    COUNT(*) AS Silver_Rows,\n",
+					"    (SELECT COUNT(*) FROM DuplicateLines) AS Duplicate_Order_Lines,\n",
+					"    SUM(CASE WHEN Unit_Price IS NULL THEN 1 ELSE 0 END) AS Null_Unit_Price_Rows\n",
+					"FROM Silver_Order_Items_Data_Cleaned;"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 06 Write Quarantine Delta (Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/order_items_data`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT * FROM Quarantine_Order_Items_Data;"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 07 Write Silver Delta (Full Load)\n",
+					"CREATE OR REPLACE TABLE delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/order_items_data`\n",
+					"USING DELTA\n",
+					"AS\n",
+					"SELECT * FROM Silver_Order_Items_Data_Cleaned;"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"collapsed": false
+				},
+				"source": [
+					"-- 08 Verify final saved Silver and Quarantine counts\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/order_items_data`) AS Final_Quarantine_Rows,\n",
+					"    (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/order_items_data`) AS Final_Silver_Rows;"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"run_control": {
+						"frozen": true
+					},
+					"editable": false,
+					"collapsed": false
+				},
+				"source": [
+					"-- 09 Display sample from final Silver table\n",
+					"SELECT *\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/order_items_data`\n",
+					"ORDER BY Order_ID, Line_No\n",
+					"LIMIT 20;"
+				],
+				"execution_count": 9
+			}
+		]
+	}
+}

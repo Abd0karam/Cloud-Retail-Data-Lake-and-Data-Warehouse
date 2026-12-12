@@ -1,0 +1,284 @@
+{
+	"name": "NB_Silver_Order_Items_Data",
+	"properties": {
+		"folder": {
+			"name": "02_Silver"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "aab49670-78d7-40e9-9f16-7478356d73bf"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"run_id = \"default_interactive_run\"\n",
+					"silver_folder = \"silver\"\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\""
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"\n",
+					"%run Utils/NB_Silver_Utils"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# read incremental bronze (bronze cdf)\n",
+					"latest_version = read_bronze_cdf(\n",
+					"    table_name=\"Order_Items_Data\",\n",
+					"    temp_view=\"Bronze_Order_Items_Data\",\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- 04: CLEAN & TRANSFORM (normalize IDs, parse quantity/line_no, clean currency unit_price)\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Order_Items_Data_Cleaned AS\n",
+					"WITH Parsed_Raw AS (\n",
+					"    SELECT\n",
+					"        UPPER(NULLIF(TRIM(CAST(OrderID AS STRING)), '')) AS Order_ID,\n",
+					"        NULLIF(TRIM(CAST(`LineNo` AS STRING)), '') AS Line_No_Raw,\n",
+					"        TRY_CAST(TRIM(CAST(`LineNo` AS STRING)) AS INT) AS Line_No,\n",
+					"        UPPER(NULLIF(TRIM(CAST(ProductID AS STRING)), '')) AS Product_ID,\n",
+					"        NULLIF(TRIM(CAST(Quantity AS STRING)), '') AS Quantity_Raw,\n",
+					"        TRY_CAST(REPLACE(TRIM(CAST(Quantity AS STRING)), ',', '') AS DOUBLE) AS Quantity_Num,\n",
+					"        TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(Quantity AS STRING)), ',', '') AS DOUBLE) AS INT) AS Quantity,\n",
+					"        NULLIF(TRIM(CAST(unit_price AS STRING)), '') AS Unit_Price_Raw,\n",
+					"        UPPER(TRIM(\n",
+					"            REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(\n",
+					"                TRIM(CAST(unit_price AS STRING)),\n",
+					"            'USD', ''), 'EGP', ''), 'EUR', ''), '$', ''), '€', ''), '(', ''), ')', '')\n",
+					"        )) AS Clean_Price_Text,\n",
+					"        CASE WHEN _change_type = 'delete' THEN true ELSE false END AS _is_deleted,\n",
+					"        _commit_version,\n",
+					"        _commit_timestamp\n",
+					"    FROM Bronze_Order_Items_Data\n",
+					"    WHERE _change_type != 'update_preimage'\n",
+					")\n",
+					"SELECT\n",
+					"    Order_ID,\n",
+					"    Line_No_Raw,\n",
+					"    Line_No,\n",
+					"    Product_ID,\n",
+					"    Quantity_Raw,\n",
+					"    Quantity_Num,\n",
+					"    Quantity,\n",
+					"    Unit_Price_Raw,\n",
+					"    TRY_CAST(\n",
+					"        CASE\n",
+					"            WHEN Clean_Price_Text LIKE '%.%' THEN REPLACE(Clean_Price_Text, ',', '')\n",
+					"            ELSE REPLACE(Clean_Price_Text, ',', '.')\n",
+					"        END AS DECIMAL(10, 2)\n",
+					"    ) AS Unit_Price,\n",
+					"    _is_deleted,\n",
+					"    _commit_version,\n",
+					"    _commit_timestamp\n",
+					"FROM Parsed_Raw;"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- 05: DEDUPLICATE (keep latest CDF commit per Order_ID + Line_No composite key)\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Order_Items_Data_Deduplicated AS\n",
+					"WITH RankedItems AS (\n",
+					"    SELECT\n",
+					"        *,\n",
+					"        ROW_NUMBER() OVER (\n",
+					"            PARTITION BY\n",
+					"                COALESCE(Order_ID, '__NULL_ORDER__'),\n",
+					"                COALESCE(CAST(Line_No AS STRING), '__NULL_LINE__')\n",
+					"            ORDER BY _commit_version DESC, _commit_timestamp DESC\n",
+					"        ) AS rn\n",
+					"    FROM Silver_Order_Items_Data_Cleaned\n",
+					")\n",
+					"SELECT\n",
+					"    Order_ID,\n",
+					"    Line_No_Raw,\n",
+					"    Line_No,\n",
+					"    Product_ID,\n",
+					"    Quantity_Raw,\n",
+					"    Quantity_Num,\n",
+					"    Quantity,\n",
+					"    Unit_Price_Raw,\n",
+					"    Unit_Price,\n",
+					"    _is_deleted\n",
+					"FROM RankedItems\n",
+					"WHERE rn = 1 OR Order_ID IS NULL OR Line_No IS NULL;"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- 06: AUDIT FLAGS & QUARANTINE ROUTING RULE\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Order_Items_Data_Checked AS\n",
+					"SELECT\n",
+					"    -- Final Silver Business Columns\n",
+					"    Order_ID,\n",
+					"    Line_No,\n",
+					"    Product_ID,\n",
+					"    Quantity,\n",
+					"    Unit_Price,\n",
+					"\n",
+					"    -- Column-Level Data Quality Audit Flags\n",
+					"    CASE WHEN Order_ID IS NULL THEN 'MISSING' ELSE 'VALID' END AS Order_ID_DQ,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN Line_No_Raw IS NULL THEN 'MISSING'\n",
+					"        WHEN Line_No IS NULL THEN 'INVALID'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS Line_No_DQ,\n",
+					"\n",
+					"    CASE WHEN Product_ID IS NULL THEN 'MISSING' ELSE 'VALID' END AS Product_ID_DQ,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN Quantity_Raw IS NULL THEN 'MISSING'\n",
+					"        WHEN Quantity_Num IS NULL THEN 'INVALID'\n",
+					"        WHEN Quantity_Num <= 0 THEN 'NON_POSITIVE'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS Quantity_DQ,\n",
+					"\n",
+					"    CASE\n",
+					"        WHEN Unit_Price_Raw IS NULL THEN 'MISSING'\n",
+					"        WHEN Unit_Price IS NULL THEN 'INVALID'\n",
+					"        WHEN Unit_Price < 0 THEN 'NEGATIVE'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS Unit_Price_DQ,\n",
+					"\n",
+					"    -- CDC Soft-Delete Flag\n",
+					"    _is_deleted,\n",
+					"\n",
+					"    -- Hard Quarantine Rules (matches your old quarantine conditions + PK protection)\n",
+					"    NULLIF(CONCAT_WS(\n",
+					"        '; ',\n",
+					"        CASE WHEN Order_ID IS NULL OR Line_No IS NULL\n",
+					"             THEN 'Missing or invalid composite key (Order_ID / Line_No)' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND Product_ID IS NULL\n",
+					"             THEN 'Missing Product_ID' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND Quantity_Raw IS NULL\n",
+					"             THEN 'Missing Quantity' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND Quantity_Raw IS NOT NULL AND Quantity_Num IS NULL\n",
+					"             THEN 'Invalid Quantity format' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND Quantity_Num <= 0\n",
+					"             THEN 'Negative or Zero Quantity' END\n",
+					"    ), '') AS Reject_Reason\n",
+					"\n",
+					"FROM Silver_Order_Items_Data_Deduplicated;"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
+					"\n",
+					"write_to_silver(\n",
+					"    cleaned_view=\"Silver_Order_Items_Data_Checked\",\n",
+					"    table_name=\"order_items_data\",\n",
+					"    pk_cols=\"Order_ID, Line_No\",\n",
+					"    quarantine_condition=\"Reject_Reason IS NOT NULL\",\n",
+					"    latest_version=latest_version,\n",
+					"    run_id=run_id,\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder,\n",
+					")"
+				],
+				"execution_count": 9
+			}
+		]
+	}
+}

@@ -1,0 +1,342 @@
+{
+	"name": "NB_Silver_Storefront_Registry",
+	"properties": {
+		"folder": {
+			"name": "02_Silver"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "4072650a-fee2-4ab5-b4e9-65680a2ae036"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"run_id = \"default_interactive_run\"\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"silver_folder = \"silver\""
+				],
+				"execution_count": 20
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"%run Utils/NB_Silver_Utils"
+				],
+				"execution_count": 21
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"latest_version = read_bronze_cdf(\n",
+					"    table_name=\"Storefront_Registry\",\n",
+					"    temp_view=\"Bronze_Storefront_Registry\",\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 22
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 4: CLEAN & TRANSFORM\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- 1. Filters out CDF `update_preimage` rows and maps `_change_type = 'delete'`\n",
+					"--    to `_is_deleted`.\n",
+					"-- 2. Trims whitespace and normalizes fake NULL tokens ('', 'N/A', 'NULL', etc.).\n",
+					"-- 3. Standardizes casing and parses `launch_date` across `yyyy-MM-dd` and\n",
+					"--    `dd/MM/yyyy` formats.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Storefront_Registry_Cleaned AS\n",
+					"WITH trimmed AS (\n",
+					"    -- STEP 1: Trim spaces and normalize fake NULL values\n",
+					"    SELECT\n",
+					"        CASE WHEN UPPER(TRIM(store_id))\n",
+					"            IN ('', '-', '--', '#N/A', 'N/A', 'NULL', 'NONE', 'TBD', 'UNKNOWN')\n",
+					"            THEN NULL ELSE TRIM(store_id)\n",
+					"        END AS store_id,\n",
+					"\n",
+					"        CASE WHEN UPPER(TRIM(store_name))\n",
+					"            IN ('', '-', '--', '#N/A', 'N/A', 'NULL', 'NONE', 'TBD', 'UNKNOWN')\n",
+					"            THEN NULL ELSE TRIM(store_name)\n",
+					"        END AS store_name,\n",
+					"\n",
+					"        CASE WHEN UPPER(TRIM(store_type))\n",
+					"            IN ('', '-', '--', '#N/A', 'N/A', 'NULL', 'NONE', 'TBD', 'UNKNOWN')\n",
+					"            THEN NULL ELSE TRIM(store_type)\n",
+					"        END AS store_type,\n",
+					"\n",
+					"        CASE WHEN UPPER(TRIM(sales_channel))\n",
+					"            IN ('', '-', '--', '#N/A', 'N/A', 'NULL', 'NONE', 'TBD', 'UNKNOWN')\n",
+					"            THEN NULL ELSE TRIM(sales_channel)\n",
+					"        END AS sales_channel,\n",
+					"\n",
+					"        CASE WHEN UPPER(TRIM(country))\n",
+					"            IN ('', '-', '--', '#N/A', 'N/A', 'NULL', 'NONE', 'TBD', 'UNKNOWN')\n",
+					"            THEN NULL ELSE TRIM(country)\n",
+					"        END AS country,\n",
+					"\n",
+					"        CASE WHEN UPPER(TRIM(currency))\n",
+					"            IN ('', '-', '--', '#N/A', 'N/A', 'NULL', 'NONE', 'TBD', 'UNKNOWN')\n",
+					"            THEN NULL ELSE TRIM(currency)\n",
+					"        END AS currency,\n",
+					"\n",
+					"        CASE WHEN UPPER(TRIM(CAST(launch_date AS STRING)))\n",
+					"            IN ('', '-', '--', '#N/A', 'N/A', 'NULL', 'NONE', 'TBD', 'UNKNOWN')\n",
+					"            THEN NULL ELSE TRIM(CAST(launch_date AS STRING))\n",
+					"        END AS launch_date_raw,\n",
+					"\n",
+					"        CASE WHEN _change_type = 'delete' THEN true ELSE false END AS _is_deleted,\n",
+					"        _commit_version,\n",
+					"        _commit_timestamp\n",
+					"\n",
+					"    FROM Bronze_Storefront_Registry\n",
+					"    WHERE _change_type != 'update_preimage'\n",
+					")\n",
+					"\n",
+					"-- STEP 2: Standardize formats and parse launch_date\n",
+					"SELECT\n",
+					"    UPPER(store_id)      AS store_id,\n",
+					"    store_name,\n",
+					"    LOWER(store_type)    AS store_type,\n",
+					"    LOWER(sales_channel) AS sales_channel,\n",
+					"    INITCAP(country)     AS country,\n",
+					"    UPPER(currency)      AS currency,\n",
+					"\n",
+					"    -- Dates arrive as 2024-01-01 OR 01/01/2024 (dd/MM/yyyy)\n",
+					"    CAST(\n",
+					"        COALESCE(\n",
+					"            TRY_TO_TIMESTAMP(launch_date_raw, 'yyyy-MM-dd'),\n",
+					"            TRY_TO_TIMESTAMP(launch_date_raw, 'dd/MM/yyyy')\n",
+					"        ) AS DATE\n",
+					"    ) AS launch_date,\n",
+					"\n",
+					"    _is_deleted,\n",
+					"    _commit_version,\n",
+					"    _commit_timestamp\n",
+					"FROM trimmed;"
+				],
+				"execution_count": 23
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 5: DEDUPLICATE\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- 1. Computes `duplicate_store_id_flag` across the cleaned incremental batch\n",
+					"--    before collapsing duplicate `store_id` rows.\n",
+					"-- 2. Keeps the latest CDF commit per valid `store_id`, while preserving all\n",
+					"--    rows where `store_id IS NULL` so missing PKs are routed to Quarantine.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Storefront_Registry_Deduplicated AS\n",
+					"WITH FlaggedAndRanked AS (\n",
+					"    SELECT\n",
+					"        store_id,\n",
+					"        store_name,\n",
+					"        store_type,\n",
+					"        sales_channel,\n",
+					"        country,\n",
+					"        currency,\n",
+					"        launch_date,\n",
+					"        _is_deleted,\n",
+					"\n",
+					"        CASE\n",
+					"            WHEN store_id IS NOT NULL\n",
+					"             AND COUNT(*) OVER (PARTITION BY store_id) > 1\n",
+					"            THEN TRUE\n",
+					"            ELSE FALSE\n",
+					"        END AS duplicate_store_id_flag,\n",
+					"\n",
+					"        ROW_NUMBER() OVER (\n",
+					"            PARTITION BY COALESCE(store_id, '__NULL_PK__')\n",
+					"            ORDER BY\n",
+					"                _commit_version DESC,\n",
+					"                _commit_timestamp DESC,\n",
+					"                launch_date DESC NULLS LAST\n",
+					"        ) AS rn\n",
+					"    FROM Silver_Storefront_Registry_Cleaned\n",
+					")\n",
+					"SELECT\n",
+					"    store_id,\n",
+					"    store_name,\n",
+					"    store_type,\n",
+					"    sales_channel,\n",
+					"    country,\n",
+					"    currency,\n",
+					"    launch_date,\n",
+					"    duplicate_store_id_flag,\n",
+					"    _is_deleted\n",
+					"FROM FlaggedAndRanked\n",
+					"WHERE rn = 1 OR store_id IS NULL;"
+				],
+				"execution_count": 24
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 6: AUDIT FLAGS & QUARANTINE CHECK\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- Computes your `DQ_Status` audit column, maps columns to Pascal_Snake_Case,\n",
+					"-- and builds `Reject_Reason` (guarded by `_is_deleted = false` on non-PK\n",
+					"-- checks so CDC delete events merge cleanly).\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Storefront_Registry_Checked AS\n",
+					"SELECT\n",
+					"    store_id                AS Store_ID,\n",
+					"    store_name              AS Store_Name,\n",
+					"    store_type              AS Store_Type,\n",
+					"    sales_channel           AS Sales_Channel,\n",
+					"    country                 AS Country,\n",
+					"    currency                AS Currency,\n",
+					"    launch_date             AS Launch_Date,\n",
+					"\n",
+					"    -- Row-Level Data Quality Status Flag\n",
+					"    CASE\n",
+					"        WHEN store_id IS NULL                                      THEN 'Missing Store ID'\n",
+					"        WHEN store_name IS NULL                                    THEN 'Missing Store Name'\n",
+					"        WHEN store_type IS NULL\n",
+					"          OR store_type NOT IN ('online storefront', 'mobile app') THEN 'Invalid Store Type'\n",
+					"        WHEN sales_channel IS NULL\n",
+					"          OR sales_channel NOT IN ('web', 'app')                   THEN 'Invalid Sales Channel'\n",
+					"        WHEN country IS NULL\n",
+					"          OR country NOT IN ('Egypt', 'Spain', 'Italy', 'Germany') THEN 'Invalid Country'\n",
+					"        WHEN currency IS NULL                                      THEN 'Missing Currency'\n",
+					"        WHEN launch_date IS NULL                                   THEN 'Invalid Launch Date'\n",
+					"        ELSE 'Valid'\n",
+					"    END AS DQ_Status,\n",
+					"\n",
+					"    duplicate_store_id_flag AS Duplicate_Store_ID_Flag,\n",
+					"    _is_deleted,\n",
+					"\n",
+					"    -- Critical Quarantine Rules (routes rows with Reject_Reason IS NOT NULL to Quarantine)\n",
+					"    NULLIF(CONCAT_WS(\n",
+					"        '; ',\n",
+					"        CASE WHEN store_id IS NULL\n",
+					"             THEN 'Missing Store_ID' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND store_name IS NULL\n",
+					"             THEN 'Missing Store_Name' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND (store_type IS NULL OR store_type NOT IN ('online storefront', 'mobile app'))\n",
+					"             THEN 'Invalid Store_Type' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND (sales_channel IS NULL OR sales_channel NOT IN ('web', 'app'))\n",
+					"             THEN 'Invalid Sales_Channel' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND (country IS NULL OR country NOT IN ('Egypt', 'Spain', 'Italy', 'Germany'))\n",
+					"             THEN 'Invalid Country' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND currency IS NULL\n",
+					"             THEN 'Missing Currency' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false AND launch_date IS NULL\n",
+					"             THEN 'Invalid Launch_Date' END\n",
+					"    ), '') AS Reject_Reason\n",
+					"\n",
+					"FROM Silver_Storefront_Registry_Deduplicated;"
+				],
+				"execution_count": 25
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"\n",
+					"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
+					"write_to_silver(\n",
+					"    cleaned_view=\"Silver_Storefront_Registry_Checked\",\n",
+					"    table_name=\"storefront_registry\",\n",
+					"    pk_cols=\"Store_ID\",\n",
+					"    quarantine_condition=\"Reject_Reason IS NOT NULL\",\n",
+					"    latest_version=latest_version,\n",
+					"    run_id=run_id,\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder,\n",
+					")"
+				],
+				"execution_count": 26
+			}
+		]
+	}
+}

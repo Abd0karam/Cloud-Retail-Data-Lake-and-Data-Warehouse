@@ -1,0 +1,136 @@
+{
+	"name": "NB_Silver_Quarantine_Restore",
+	"properties": {
+		"folder": {
+			"name": "Archive"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "9e699a59-1602-457c-a4bc-06190ec94d52"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"base_silver     = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
+					"base_quarantine = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine\"\n",
+					"\n",
+					"def restore_from_quarantine(tbl, restore_where_sql):\n",
+					"    s_path = f\"{base_silver}/{tbl}\"\n",
+					"    q_path = f\"{base_quarantine}/{tbl}\"\n",
+					"    \n",
+					"    s_df = spark.read.format(\"delta\").load(s_path)\n",
+					"    q_df = spark.read.format(\"delta\").load(q_path)\n",
+					"    \n",
+					"    s_df.createOrReplaceTempView(\"tmp_s\")\n",
+					"    q_df.createOrReplaceTempView(\"tmp_q\")\n",
+					"    \n",
+					"    silver_cols = \", \".join([f\"`{c}`\" for c in s_df.columns])\n",
+					"    \n",
+					"    to_restore = spark.sql(f\"SELECT {silver_cols} FROM tmp_q WHERE {restore_where_sql}\").cache()\n",
+					"    keep_q     = spark.sql(f\"SELECT * FROM tmp_q WHERE NOT ({restore_where_sql})\").cache()\n",
+					"    \n",
+					"    r_cnt = to_restore.count()\n",
+					"    k_cnt = keep_q.count()\n",
+					"    \n",
+					"    new_silver = s_df.unionByName(to_restore).cache()\n",
+					"    new_s_cnt = new_silver.count()\n",
+					"    \n",
+					"    new_silver.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(s_path)\n",
+					"    keep_q.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(q_path)\n",
+					"    \n",
+					"    to_restore.unpersist(); keep_q.unpersist(); new_silver.unpersist()\n",
+					"    print(f\"{tbl:25s} | Restored: {r_cnt:4,d} | New Silver: {new_s_cnt:7,d} | Remaining Q: {k_cnt:4,d}\")\n",
+					"\n",
+					"# 1. Restore the 4 standard tables\n",
+					"restore_from_quarantine(\"order_transactions\",   \"Quarantine_Reason IN ('NULL_Order_Datetime', 'NULL_Store_ID')\")\n",
+					"restore_from_quarantine(\"customer_registry\",    \"Quarantine_Reason IN ('NULL_Signup_Date', 'NULL_Customer_Name')\")\n",
+					"restore_from_quarantine(\"after_sales_case_log\", \"Reject_Reason = 'Opened_Datetime missing or invalid'\")\n",
+					"restore_from_quarantine(\"email_handling_log\",   \"Reject_Reason IN ('Closed email missing Date_Closed', 'Date_Polled missing or invalid')\")\n",
+					"\n",
+					"# 2. Restore order_items_data (mapping Raw_Unit_Price -> Unit_Price)\n",
+					"s_oi = spark.read.format(\"delta\").load(f\"{base_silver}/order_items_data\")\n",
+					"q_oi = spark.read.format(\"delta\").load(f\"{base_quarantine}/order_items_data\")\n",
+					"q_oi.createOrReplaceTempView(\"tmp_q_oi\")\n",
+					"\n",
+					"oi_to_restore = spark.sql(\"\"\"\n",
+					"SELECT\n",
+					"    CAST(Order_ID AS STRING)  AS Order_ID,\n",
+					"    CAST(Line_No AS INT)      AS Line_No,\n",
+					"    CAST(Product_ID AS STRING) AS Product_ID,\n",
+					"    CAST(Quantity AS INT)     AS Quantity,\n",
+					"    CAST(REGEXP_REPLACE(CAST(Raw_Unit_Price AS STRING), '[^0-9.-]', '') AS DECIMAL(10,2)) AS Unit_Price\n",
+					"FROM tmp_q_oi\n",
+					"WHERE Quarantine_Reason = 'Missing Product_ID'\n",
+					"  AND CAST(Quantity AS INT) > 0\n",
+					"  AND CAST(REGEXP_REPLACE(CAST(Raw_Unit_Price AS STRING), '[^0-9.-]', '') AS DECIMAL(10,2)) > 0\n",
+					"\"\"\").cache()\n",
+					"\n",
+					"oi_keep_q = spark.sql(\"\"\"\n",
+					"SELECT * FROM tmp_q_oi\n",
+					"WHERE NOT (\n",
+					"    Quarantine_Reason = 'Missing Product_ID'\n",
+					"    AND CAST(Quantity AS INT) > 0\n",
+					"    AND CAST(REGEXP_REPLACE(CAST(Raw_Unit_Price AS STRING), '[^0-9.-]', '') AS DECIMAL(10,2)) > 0\n",
+					")\n",
+					"\"\"\").cache()\n",
+					"\n",
+					"r_oi = oi_to_restore.count()\n",
+					"k_oi = oi_keep_q.count()\n",
+					"new_oi = s_oi.unionByName(oi_to_restore).cache()\n",
+					"new_oi_cnt = new_oi.count()\n",
+					"\n",
+					"new_oi.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(f\"{base_silver}/order_items_data\")\n",
+					"oi_keep_q.write.format(\"delta\").mode(\"overwrite\").option(\"overwriteSchema\", \"true\").save(f\"{base_quarantine}/order_items_data\")\n",
+					"oi_to_restore.unpersist(); oi_keep_q.unpersist(); new_oi.unpersist()\n",
+					"\n",
+					"print(f\"{'order_items_data':25s} | Restored: {r_oi:4,d} | New Silver: {new_oi_cnt:7,d} | Remaining Q: {k_oi:4,d}\")"
+				],
+				"execution_count": 1
+			}
+		]
+	}
+}

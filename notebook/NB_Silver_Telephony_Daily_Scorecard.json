@@ -1,0 +1,345 @@
+{
+	"name": "NB_Silver_Telephony_Daily_Scorecard",
+	"properties": {
+		"folder": {
+			"name": "02_Silver"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "17cfe67d-cc46-46bd-b36d-5f3af36c7134"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"run_id = \"default_interactive_run\"\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"silver_folder = \"silver\""
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"%run Utils/NB_Silver_Utils"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"latest_version = read_bronze_cdf(\n",
+					"    table_name=\"Telephony_Daily_Scorecard\",\n",
+					"    temp_view=\"Bronze_Telephony_Daily_Scorecard\",\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 4: CLEAN & TRANSFORM\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- 1. Filters out CDF `update_preimage` rows while using `_is_deleted` already\n",
+					"--    provided by `read_bronze_cdf()`.\n",
+					"-- 2. Builds a bidirectional `Agent_Lookup` CTE (excluding deleted records) to\n",
+					"--    backfill missing `Agent_ID` from `AgentName` and vice versa.\n",
+					"-- 3. Standardizes strings, parses `Date` (with `snapshot_datetime - 1` fallback),\n",
+					"--    cleans comma decimals, and converts `HH:MM` durations into integer minutes.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Telephony_Daily_Scorecard_Cleaned AS\n",
+					"WITH Active_Bronze AS (\n",
+					"    SELECT *\n",
+					"    FROM Bronze_Telephony_Daily_Scorecard\n",
+					"    WHERE _change_type != 'update_preimage'\n",
+					"),\n",
+					"\n",
+					"Agent_Lookup AS (\n",
+					"    -- Safe 1:1 lookup dictionary to backfill missing Agent_ID or Agent_Name\n",
+					"    SELECT\n",
+					"        UPPER(TRIM(CAST(agent_id AS STRING))) AS Agent_ID,\n",
+					"        MAX(NULLIF(TRIM(CAST(AgentName AS STRING)), '')) AS Agent_Name\n",
+					"    FROM Active_Bronze\n",
+					"    WHERE _is_deleted = false\n",
+					"      AND NULLIF(TRIM(CAST(agent_id AS STRING)), '') IS NOT NULL\n",
+					"      AND NULLIF(TRIM(CAST(AgentName AS STRING)), '') IS NOT NULL\n",
+					"    GROUP BY UPPER(TRIM(CAST(agent_id AS STRING)))\n",
+					"    HAVING COUNT(DISTINCT NULLIF(TRIM(CAST(AgentName AS STRING)), '')) = 1\n",
+					"),\n",
+					"\n",
+					"Name_Lookup AS (\n",
+					"    -- Reverse 1:1 lookup dictionary (Agent_Name -> Agent_ID)\n",
+					"    SELECT\n",
+					"        NULLIF(TRIM(CAST(AgentName AS STRING)), '') AS Agent_Name,\n",
+					"        MAX(UPPER(TRIM(CAST(agent_id AS STRING)))) AS Agent_ID\n",
+					"    FROM Active_Bronze\n",
+					"    WHERE _is_deleted = false\n",
+					"      AND NULLIF(TRIM(CAST(agent_id AS STRING)), '') IS NOT NULL\n",
+					"      AND NULLIF(TRIM(CAST(AgentName AS STRING)), '') IS NOT NULL\n",
+					"    GROUP BY NULLIF(TRIM(CAST(AgentName AS STRING)), '')\n",
+					"    HAVING COUNT(DISTINCT UPPER(TRIM(CAST(agent_id AS STRING)))) = 1\n",
+					")\n",
+					"\n",
+					"SELECT\n",
+					"    -- Composite Primary Key (Agent_ID, Date) & Foreign Key (Queue_ID)\n",
+					"    COALESCE(UPPER(NULLIF(TRIM(CAST(t.agent_id AS STRING)), '')), By_Name.Agent_ID) AS Agent_ID,\n",
+					"    UPPER(NULLIF(TRIM(CAST(t.QueueID AS STRING)), '')) AS Queue_ID,\n",
+					"\n",
+					"    -- Organization & Staff Attributes\n",
+					"    NULLIF(TRIM(CAST(t.Site AS STRING)), '') AS Site,\n",
+					"    NULLIF(TRIM(CAST(t.Country AS STRING)), '') AS Country,\n",
+					"    NULLIF(TRIM(CAST(t.Language AS STRING)), '') AS Language,\n",
+					"    COALESCE(NULLIF(TRIM(CAST(t.AgentName AS STRING)), ''), By_ID.Agent_Name) AS Agent_Name,\n",
+					"    NULLIF(TRIM(CAST(t.Team_Leader AS STRING)), '') AS Team_Leader,\n",
+					"    NULLIF(TRIM(CAST(t.LOB AS STRING)), '') AS LOB,\n",
+					"    NULLIF(TRIM(CAST(t.Account_Manger AS STRING)), '') AS Account_Manager,\n",
+					"\n",
+					"    -- Parse scorecard Date ('MM-dd-yy', ISO date, or fallback to snapshot_datetime - 1 day)\n",
+					"    COALESCE(\n",
+					"        CAST(TRY_TO_TIMESTAMP(TRIM(CAST(t.Date AS STRING)), 'MM-dd-yy') AS DATE),\n",
+					"        TRY_CAST(TRIM(CAST(t.Date AS STRING)) AS DATE),\n",
+					"        DATE_SUB(TRY_CAST(t.snapshot_datetime AS DATE), 1)\n",
+					"    ) AS Date,\n",
+					"\n",
+					"    -- Inbound Call & Duration Metrics (HH:MM converted to total minutes)\n",
+					"    TRY_CAST(REPLACE(TRIM(CAST(t.RingTime AS STRING)), ',', '.') AS DECIMAL(10, 2)) AS Ring_Time,\n",
+					"    TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(t.Offered AS STRING)), ',', '.') AS DOUBLE) AS INT) AS Offered,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.AHT AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.AHT AS STRING)), ':')[1] AS INT) AS AHT_Mins,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.TalkTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.TalkTime AS STRING)), ':')[1] AS INT) AS Talk_Time_Mins,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.WrapTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.WrapTime AS STRING)), ':')[1] AS INT) AS Wrap_Time_Mins,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.HoldTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.HoldTime AS STRING)), ':')[1] AS INT) AS Hold_Time_Mins,\n",
+					"\n",
+					"    -- Outbound Call & Duration Metrics (HH:MM converted to total minutes)\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.Outbound AS STRING)) AS DOUBLE) AS INT) AS Outbound,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.OutboundTalkTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.OutboundTalkTime AS STRING)), ':')[1] AS INT) AS Outbound_Talk_Time_Mins,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.OutboundWrapTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.OutboundWrapTime AS STRING)), ':')[1] AS INT) AS Outbound_Wrap_Time_Mins,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.OutboundHoldTime AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.OutboundHoldTime AS STRING)), ':')[1] AS INT) AS Outbound_Hold_Time_Mins,\n",
+					"\n",
+					"    TRY_CAST(SPLIT(TRIM(CAST(t.Outbound_Aht AS STRING)), ':')[0] AS INT) * 60\n",
+					"        + TRY_CAST(SPLIT(TRIM(CAST(t.Outbound_Aht AS STRING)), ':')[1] AS INT) AS Outbound_AHT_Mins,\n",
+					"\n",
+					"    -- IVR, NPS & Channel Activity Counts\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.Total_Calls_Transferred_to_IVR AS STRING)) AS DOUBLE) AS INT) AS Total_Calls_Transferred_To_IVR,\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.NPS_Blank AS STRING)) AS DOUBLE) AS INT) AS NPS_Blank,\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.Promoters AS STRING)) AS DOUBLE) AS INT) AS Promoters,\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.Passives AS STRING)) AS DOUBLE) AS INT) AS Passives,\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.Detractors AS STRING)) AS DOUBLE) AS INT) AS Detractors,\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.E_mails_Out AS STRING)) AS DOUBLE) AS INT) AS E_Mails_Out,\n",
+					"    TRY_CAST(TRY_CAST(REPLACE(TRIM(CAST(t.Inbound_Phone_logs AS STRING)), ',', '.') AS DOUBLE) AS INT) AS Inbound_Phone_Logs,\n",
+					"    TRY_CAST(TRY_CAST(TRIM(CAST(t.outbound_Phone_logs AS STRING)) AS DOUBLE) AS INT) AS Outbound_Phone_Logs,\n",
+					"\n",
+					"    -- Lineage & CDF Metadata\n",
+					"    TRY_CAST(t.snapshot_datetime AS TIMESTAMP) AS Snapshot_Datetime,\n",
+					"    NULLIF(TRIM(CAST(t.batch_id AS STRING)), '') AS Batch_ID,\n",
+					"    t._is_deleted,\n",
+					"    t._commit_version,\n",
+					"    t._commit_timestamp\n",
+					"\n",
+					"FROM Active_Bronze t\n",
+					"LEFT JOIN Agent_Lookup By_ID\n",
+					"    ON UPPER(NULLIF(TRIM(CAST(t.agent_id AS STRING)), '')) = By_ID.Agent_ID\n",
+					"LEFT JOIN Name_Lookup By_Name\n",
+					"    ON NULLIF(TRIM(CAST(t.AgentName AS STRING)), '') = By_Name.Agent_Name;"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 5: DEDUPLICATE\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- Keeps the latest snapshot per composite primary key `(Agent_ID, Date)`\n",
+					"-- ordered by CDF commit version/timestamp and `Snapshot_Datetime DESC`.\n",
+					"-- Preserves rows where `Agent_ID IS NULL` or `Date IS NULL` so they are routed\n",
+					"-- to Quarantine in Cell 7 rather than silently dropped.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Telephony_Daily_Scorecard_Deduplicated AS\n",
+					"WITH Latest_Wins AS (\n",
+					"    SELECT\n",
+					"        *,\n",
+					"        ROW_NUMBER() OVER (\n",
+					"            PARTITION BY\n",
+					"                COALESCE(Agent_ID, '__NULL_PK__'),\n",
+					"                COALESCE(CAST(Date AS STRING), '__NULL_DATE__')\n",
+					"            ORDER BY\n",
+					"                _commit_version DESC,\n",
+					"                _commit_timestamp DESC,\n",
+					"                Snapshot_Datetime DESC\n",
+					"        ) AS Row_Num\n",
+					"    FROM Silver_Telephony_Daily_Scorecard_Cleaned\n",
+					")\n",
+					"SELECT\n",
+					"    Agent_ID, Queue_ID, Site, Country, Language, Agent_Name, Team_Leader, LOB, Account_Manager, Date,\n",
+					"    Ring_Time, Offered, AHT_Mins, Talk_Time_Mins, Wrap_Time_Mins, Hold_Time_Mins,\n",
+					"    Outbound, Outbound_Talk_Time_Mins, Outbound_Wrap_Time_Mins, Outbound_Hold_Time_Mins, Outbound_AHT_Mins,\n",
+					"    Total_Calls_Transferred_To_IVR, NPS_Blank, Promoters, Passives, Detractors,\n",
+					"    E_Mails_Out, Inbound_Phone_Logs, Outbound_Phone_Logs, Snapshot_Datetime, Batch_ID,\n",
+					"    _is_deleted\n",
+					"FROM Latest_Wins\n",
+					"WHERE Row_Num = 1\n",
+					"   OR Agent_ID IS NULL\n",
+					"   OR Date IS NULL;"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- ==============================================================================\n",
+					"-- CELL 6: QUARANTINE CHECK (NO EXTRA *_DQ COLUMNS ADDED)\n",
+					"-- ------------------------------------------------------------------------------\n",
+					"-- Outputs your exact 31 Silver columns plus `_is_deleted` and `Reject_Reason`.\n",
+					"-- Routes rows failing composite primary key checks (`Agent_ID`, `Date`) or your\n",
+					"-- domain rule (`Inbound_Phone_Logs > Offered`) to Quarantine in Cell 7.\n",
+					"-- ==============================================================================\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Telephony_Daily_Scorecard_Checked AS\n",
+					"SELECT\n",
+					"    Agent_ID, Queue_ID, Site, Country, Language, Agent_Name, Team_Leader, LOB, Account_Manager, Date,\n",
+					"    Ring_Time, Offered, AHT_Mins, Talk_Time_Mins, Wrap_Time_Mins, Hold_Time_Mins,\n",
+					"    Outbound, Outbound_Talk_Time_Mins, Outbound_Wrap_Time_Mins, Outbound_Hold_Time_Mins, Outbound_AHT_Mins,\n",
+					"    Total_Calls_Transferred_To_IVR, NPS_Blank, Promoters, Passives, Detractors,\n",
+					"    E_Mails_Out, Inbound_Phone_Logs, Outbound_Phone_Logs, Snapshot_Datetime, Batch_ID,\n",
+					"    _is_deleted,\n",
+					"\n",
+					"    -- Critical Quarantine Rules (NULL = valid row merged into Silver)\n",
+					"    NULLIF(CONCAT_WS(\n",
+					"        '; ',\n",
+					"        CASE WHEN Agent_ID IS NULL\n",
+					"             THEN 'Missing Agent_ID' END,\n",
+					"\n",
+					"        CASE WHEN Date IS NULL\n",
+					"             THEN 'Missing or invalid Date' END,\n",
+					"\n",
+					"        CASE WHEN _is_deleted = false\n",
+					"              AND Inbound_Phone_Logs IS NOT NULL\n",
+					"              AND Offered IS NOT NULL\n",
+					"              AND Inbound_Phone_Logs > Offered\n",
+					"             THEN 'Inbound_Phone_Logs > Offered' END\n",
+					"    ), '') AS Reject_Reason\n",
+					"\n",
+					"FROM Silver_Telephony_Daily_Scorecard_Deduplicated;"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# ==============================================================================\n",
+					"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
+					"# ------------------------------------------------------------------------------\n",
+					"# Merges valid rows into `/silver/telephony_daily_scorecard` using the composite\n",
+					"# primary key `Agent_ID,Date`, writes rejected rows to Quarantine, and advances\n",
+					"# the incremental CDF watermark.\n",
+					"# ==============================================================================\n",
+					"write_to_silver(\n",
+					"    cleaned_view=\"Silver_Telephony_Daily_Scorecard_Checked\",\n",
+					"    table_name=\"telephony_daily_scorecard\",\n",
+					"    pk_cols=\"Agent_ID,Date\",\n",
+					"    quarantine_condition=\"Reject_Reason IS NOT NULL\",\n",
+					"    latest_version=latest_version,\n",
+					"    run_id=run_id,\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder,\n",
+					")"
+				],
+				"execution_count": 8
+			}
+		]
+	}
+}

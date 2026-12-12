@@ -1,0 +1,231 @@
+{
+	"name": "NB_Silver_Customer_Registry",
+	"properties": {
+		"folder": {
+			"name": "02_Silver"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "5647fe3f-9c58-4877-984d-4ba4328456e6"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"metadata": {
+					"tags": [
+						"parameters"
+					]
+				},
+				"source": [
+					"run_id = \"default_interactive_run\"\n",
+					"silver_folder = \"silver\"\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\""
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"\n",
+					"%run Utils/NB_Silver_Utils"
+				],
+				"execution_count": 7
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# read incremental bronze (bronze cdf)\n",
+					"\n",
+					"latest_version = read_bronze_cdf(\n",
+					"    table_name=\"Customer_Registry\",\n",
+					"    temp_view=\"Bronze_Customer_Registry\",\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- 04: CLEAN & TRANSFORM (standardize strings, emails, dates, and CDF delete flag)\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Customer_Registry_Cleaned AS\n",
+					"SELECT\n",
+					"    NULLIF(TRIM(customerId), '') AS Customer_ID,\n",
+					"    NULLIF(TRIM(customer_name), '') AS Customer_Name,\n",
+					"    LOWER(NULLIF(TRIM(Email), '')) AS Email,\n",
+					"    NULLIF(TRIM(country), '') AS Country,\n",
+					"    NULLIF(TRIM(preferred_language), '') AS Preferred_Language,\n",
+					"    CAST(\n",
+					"        COALESCE(\n",
+					"            TRY_TO_TIMESTAMP(TRIM(signupDate), 'yyyy-MM-dd'),\n",
+					"            TRY_TO_TIMESTAMP(TRIM(signupDate), 'dd/MM/yyyy')\n",
+					"        ) AS DATE\n",
+					"    ) AS Signup_Date,\n",
+					"    CASE WHEN _change_type = 'delete' THEN true ELSE false END AS _is_deleted,\n",
+					"    _commit_version,\n",
+					"    _commit_timestamp\n",
+					"FROM Bronze_Customer_Registry\n",
+					"WHERE _change_type != 'update_preimage';"
+				],
+				"execution_count": 9
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- 05: DEDUPLICATE (keep latest commit per Customer_ID)\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Customer_Registry_Deduplicated AS\n",
+					"WITH RankedCustomers AS (\n",
+					"    SELECT\n",
+					"        Customer_ID,\n",
+					"        Customer_Name,\n",
+					"        Email,\n",
+					"        Country,\n",
+					"        Preferred_Language,\n",
+					"        Signup_Date,\n",
+					"        _is_deleted,\n",
+					"        ROW_NUMBER() OVER (\n",
+					"            PARTITION BY COALESCE(Customer_ID, '__NULL_PK__')\n",
+					"            ORDER BY _commit_version DESC, _commit_timestamp DESC\n",
+					"        ) AS rn\n",
+					"    FROM Silver_Customer_Registry_Cleaned\n",
+					")\n",
+					"SELECT\n",
+					"    Customer_ID,\n",
+					"    Customer_Name,\n",
+					"    Email,\n",
+					"    Country,\n",
+					"    Preferred_Language,\n",
+					"    Signup_Date,\n",
+					"    _is_deleted\n",
+					"FROM RankedCustomers\n",
+					"WHERE rn = 1 OR Customer_ID IS NULL;"
+				],
+				"execution_count": 10
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					},
+					"collapsed": false
+				},
+				"source": [
+					"%%sql\n",
+					"\n",
+					"-- 06: AUDIT FLAGS & QUARANTINE RULE (only future Signup_Date is quarantined)\n",
+					"CREATE OR REPLACE TEMP VIEW Silver_Customer_Registry_Checked AS\n",
+					"SELECT\n",
+					"    Customer_ID,\n",
+					"    Customer_Name,\n",
+					"    Email,\n",
+					"    Country,\n",
+					"    Preferred_Language,\n",
+					"    Signup_Date,\n",
+					"    CASE\n",
+					"        WHEN Customer_Name IS NULL OR TRIM(Customer_Name) = '' THEN 'MISSING'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS Customer_Name_DQ,\n",
+					"    CASE\n",
+					"        WHEN Signup_Date IS NULL THEN 'MISSING'\n",
+					"        WHEN Signup_Date > CURRENT_DATE() THEN 'FUTURE_DATE'\n",
+					"        ELSE 'VALID'\n",
+					"    END AS Signup_Date_DQ,\n",
+					"    _is_deleted,\n",
+					"    CASE\n",
+					"        WHEN _is_deleted = false AND Signup_Date > CURRENT_DATE()\n",
+					"        THEN 'Future_Signup_Date'\n",
+					"        ELSE NULL\n",
+					"    END AS Reject_Reason\n",
+					"FROM Silver_Customer_Registry_Deduplicated;"
+				],
+				"execution_count": 11
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# ==============================================================================\n",
+					"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
+					"# ==============================================================================\n",
+					"write_to_silver(\n",
+					"    cleaned_view=\"Silver_Customer_Registry_Checked\",\n",
+					"    table_name=\"customer_registry\",\n",
+					"    pk_cols=\"Customer_ID\",\n",
+					"    quarantine_condition=\"Reject_Reason IS NOT NULL\",\n",
+					"    latest_version=latest_version,\n",
+					"    run_id=run_id,\n",
+					"    silver_folder=silver_folder,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder,\n",
+					")"
+				],
+				"execution_count": 12
+			}
+		]
+	}
+}

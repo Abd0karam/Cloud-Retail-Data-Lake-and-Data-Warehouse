@@ -1,0 +1,424 @@
+{
+	"name": "NB_Gold_Dim_Channel",
+	"properties": {
+		"folder": {
+			"name": "03_Gold"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"runAsWorkspaceSystemIdentity": false,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "94421d6f-2a85-41b8-9058-11d6cf8d9ee6"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"synapse_widget": {
+				"version": "0.1"
+			},
+			"enableDebugMode": false,
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net",
+					"authHeader": null
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"extraHeader": null
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "markdown",
+				"source": [
+					"# Dim_Channel — Gold Layer (SCD Type 1)\n",
+					""
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 0) Gold database\n",
+					""
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- Create the Gold database once (a lake database that holds the dimension tables)\n",
+					"CREATE DATABASE IF NOT EXISTS gold"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 1) CREATE TABLE\n",
+					""
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- Create the channel dimension as a Delta table in the Gold layer\n",
+					"CREATE TABLE IF NOT EXISTS gold.Dim_Channel (\n",
+					"    -- Surrogate key: warehouse-generated integer used for joins in Fact tables (Fact_Sales, Fact_Support_Case)\n",
+					"    Channel_SK INT NOT NULL,\n",
+					"    -- Natural key: channel value exactly as stored in Silver (phone, chat, email, web, app), kept for lookups and traceability\n",
+					"    Channel_Name STRING NOT NULL\n",
+					")\n",
+					"USING DELTA\n",
+					"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Channel'"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 2) Unknown row\n",
+					""
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- Insert the Unknown member (SK = -1) only if it does not exist yet, so the script is safe to re-run\n",
+					"INSERT INTO gold.Dim_Channel (Channel_SK, Channel_Name)\n",
+					"SELECT\n",
+					"    -1,           -- Reserved surrogate key for the unknown member\n",
+					"    'Unknown'     -- Natural key placeholder / display label\n",
+					"FROM (SELECT 1 AS x) AS one\n",
+					"WHERE NOT EXISTS (SELECT 1 FROM gold.Dim_Channel WHERE Channel_SK = -1)"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"metadata": {
+					"nteract": {
+						"transient": {
+							"deleting": false
+						}
+					}
+				},
+				"source": [
+					""
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 3) Insert new rows"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- Insert channels that exist in Silver (either source) but not yet in Gold\n",
+					"INSERT INTO gold.Dim_Channel (Channel_SK, Channel_Name)\n",
+					"SELECT\n",
+					"    -- Create surrogate key for warehouse joins: continue after the current maximum SK (never reuse numbers)\n",
+					"    m.Max_SK + ROW_NUMBER() OVER (ORDER BY s.Channel_Name) AS Channel_SK,\n",
+					"    -- Original business key: the channel value exactly as in Silver\n",
+					"    s.Channel_Name\n",
+					"FROM (\n",
+					"    -- Support channels from the case log (as-is)\n",
+					"    SELECT Channel AS Channel_Name FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/after_sales_case_log`\n",
+					"    WHERE Channel IS NOT NULL AND TRIM(Channel) <> ''\n",
+					"    UNION  -- UNION (not UNION ALL) removes duplicates across and within both sources\n",
+					"    -- Retail channels from the storefront registry (as-is)\n",
+					"    SELECT Sales_Channel AS Channel_Name FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry`\n",
+					"    WHERE Sales_Channel IS NOT NULL AND TRIM(Sales_Channel) <> ''\n",
+					") AS s\n",
+					"-- Current highest SK in Gold (at least 0, because the Unknown row uses -1)\n",
+					"CROSS JOIN (\n",
+					"    SELECT GREATEST(COALESCE(MAX(Channel_SK), 0), 0) AS Max_SK\n",
+					"    FROM gold.Dim_Channel\n",
+					") AS m\n",
+					"-- Keep only channels that do not exist in Gold yet\n",
+					"LEFT ANTI JOIN gold.Dim_Channel AS d\n",
+					"    ON d.Channel_Name = s.Channel_Name"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"## 4) Validation\n",
+					""
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V1**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V1: Distinct channels in the two sources vs channels in Gold (Unknown row excluded). Expected: equal (5 and 5)\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM (\n",
+					"    -- Support channels from the case log (as-is)\n",
+					"    SELECT Channel AS Channel_Name FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/after_sales_case_log`\n",
+					"    WHERE Channel IS NOT NULL AND TRIM(Channel) <> ''\n",
+					"    UNION  -- UNION (not UNION ALL) removes duplicates across and within both sources\n",
+					"    -- Retail channels from the storefront registry (as-is)\n",
+					"    SELECT Sales_Channel AS Channel_Name FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry`\n",
+					"    WHERE Sales_Channel IS NOT NULL AND TRIM(Sales_Channel) <> ''\n",
+					") AS x) AS Source_Channels,\n",
+					"    (SELECT COUNT(*) FROM gold.Dim_Channel WHERE Channel_SK <> -1) AS Gold_Channels"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V2**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V2: Surrogate key must be unique. Expected 0\n",
+					"SELECT COUNT(*) - COUNT(DISTINCT Channel_SK) AS Duplicate_SK\n",
+					"FROM gold.Dim_Channel"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V3**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V3: Natural key must be unique. Expected: no rows returned\n",
+					"SELECT Channel_Name, COUNT(*) AS Cnt\n",
+					"FROM gold.Dim_Channel\n",
+					"GROUP BY Channel_Name\n",
+					"HAVING COUNT(*) > 1"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V4**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V4: Exactly one Unknown row. Expected 1\n",
+					"SELECT COUNT(*) AS Unknown_Rows\n",
+					"FROM gold.Dim_Channel\n",
+					"WHERE Channel_SK = -1 AND Channel_Name = 'Unknown'"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V5**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V5: Source channels missing from Gold. Expected 0\n",
+					"SELECT COUNT(*) AS Missing_In_Gold\n",
+					"FROM (\n",
+					"    -- Support channels from the case log (as-is)\n",
+					"    SELECT Channel AS Channel_Name FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/after_sales_case_log`\n",
+					"    WHERE Channel IS NOT NULL AND TRIM(Channel) <> ''\n",
+					"    UNION  -- UNION (not UNION ALL) removes duplicates across and within both sources\n",
+					"    -- Retail channels from the storefront registry (as-is)\n",
+					"    SELECT Sales_Channel AS Channel_Name FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry`\n",
+					"    WHERE Sales_Channel IS NOT NULL AND TRIM(Sales_Channel) <> ''\n",
+					") AS s\n",
+					"LEFT ANTI JOIN gold.Dim_Channel AS d ON d.Channel_Name = s.Channel_Name"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V6**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V6: Same channel spelled in different ways (e.g. 'phone' and 'Phone'). We keep values as-is, so we must make sure this never happens. Expected 0\n",
+					"SELECT COUNT(*) - COUNT(DISTINCT LOWER(TRIM(Channel_Name))) AS Spelling_Variants\n",
+					"FROM gold.Dim_Channel"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V7**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V7: Channels that are not in the design (Phone, Chat, Email, Web, App). Expected: no rows\n",
+					"SELECT Channel_Name\n",
+					"FROM gold.Dim_Channel\n",
+					"WHERE LOWER(TRIM(Channel_Name)) NOT IN ('phone', 'chat', 'email', 'web', 'app', 'unknown')"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V8**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V8: Relationship check for Fact_Support_Case. Case-log rows whose Channel is blank or not found in the dimension (they will map to -1)\n",
+					"-- Expected: 0 (if > 0 look at what values they hold)\n",
+					"SELECT COUNT(*) AS Unmapped_Rows\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/after_sales_case_log` AS f\n",
+					"LEFT JOIN gold.Dim_Channel AS d ON d.Channel_Name = f.Channel\n",
+					"WHERE d.Channel_SK IS NULL"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**V9**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- V9: Relationship check for Fact_Sales. Stores whose Sales_Channel is blank or not found in the dimension (their orders will map to -1)\n",
+					"-- Expected: 0\n",
+					"SELECT COUNT(*) AS Unmapped_Stores\n",
+					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry` AS f\n",
+					"LEFT JOIN gold.Dim_Channel AS d ON d.Channel_Name = f.Sales_Channel\n",
+					"WHERE d.Channel_SK IS NULL"
+				]
+			},
+			{
+				"cell_type": "markdown",
+				"source": [
+					"**Final look**"
+				]
+			},
+			{
+				"cell_type": "code",
+				"metadata": {
+					"microsoft": {
+						"language": "sparksql"
+					}
+				},
+				"source": [
+					"%%sql\n",
+					"-- Final look at the dimension\n",
+					"SELECT * FROM gold.Dim_Channel ORDER BY Channel_SK"
+				]
+			}
+		]
+	}
+}
