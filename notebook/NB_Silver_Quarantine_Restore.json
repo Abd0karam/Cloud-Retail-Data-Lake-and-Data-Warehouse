@@ -2,7 +2,7 @@
 	"name": "NB_Silver_Quarantine_Restore",
 	"properties": {
 		"folder": {
-			"name": "Archive"
+			"name": "Archive/silver_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,

@@ -3,7 +3,7 @@
 	"properties": {
 		"description": "Cleans and transforms Bronze Order Transactions data into a Silver Delta table using Spark SQL. Applies deduplication, standardizes monetary values and date formats, handles invalid and missing values, and validates data quality before performing the initial full load into ADLS Gen2",
 		"folder": {
-			"name": "Archive"
+			"name": "Archive/silver_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,
