@@ -1,0 +1,299 @@
+{
+	"name": "NB_Gold_Dim_Store",
+	"properties": {
+		"folder": {
+			"name": "03_Gold"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "056bd57d-55ce-4d1f-9bea-46ff1db87620"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
+			},
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net"
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"automaticScaleJobs": false
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"%run Utils/NB_Gold_Utils"
+				],
+				"execution_count": 47
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"from datetime import datetime, timezone\n",
+					"from pyspark.sql import Window, functions as F"
+				],
+				"execution_count": 48
+			},
+			{
+				"cell_type": "markdown",
+				"metadata": {
+					"nteract": {
+						"transient": {
+							"deleting": false
+						}
+					}
+				},
+				"source": [
+					"Cell 1 — Load Shared Gold Utilities: Imports %run ./gold_utils so the incremental CDF reader, SCD1 writer, and watermark updater are loaded into the active Spark session.\n",
+					"\n",
+					"Cell 2 — Set Pipeline Parameters & Spark Config: Sets ADLS Gen2 paths, generates the fallback run_id, and disables constraintPropagation to prevent Catalyst OOM on sparkpool01.\n",
+					"\n",
+					"Cell 3 — Read Incremental Changes via Silver CDF: Reads only newly inserted, updated, or deleted rows from silver/storefront_registry since the last watermark into Inc_Store.\n",
+					"\n",
+					"Cell 4 — Deduplicate & Shape the Gold Staging View: Filters null Store_IDs, deduplicates within-batch commits, and casts Launch_Date into Gold_Dim_Store_Staged.\n",
+					"\n",
+					"Cell 5 — Merge into Gold Dimension & Advance Watermarks: Seeds Store_SK = -1 ('UNKNOWN') on Run #1 or upserts SCD Type 1 changes on Run #2+ (keeping Store_SK stable), advancing watermarks only on success.\n",
+					"\n",
+					"Cell 6 — Validate Parity, NULLs, Fact Mapping & Channel Distribution: Verifies row counts (8 vs. 9), key uniqueness, zero unexpected NULLs on real stores, unmapped Fact_Sales orders (~100), and Sales_Channel distribution (4 web, 4 app, 1 NULL).\n",
+					""
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Pipeline Parameters & Spark Performance Config\n",
+					"\n",
+					"# Default runtime parameters (overridden automatically when triggered by an\n",
+					"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
+					"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"\n",
+					"# Prevent Catalyst optimizer Java Heap OOM on `sparkpool01` during MERGE plans.\n",
+					"spark.conf.set(\"spark.sql.constraintPropagation.enabled\", \"false\")\n",
+					"\n",
+					"print(f\"Starting NB_Gold_Dim_Store | run_id={run_id}\")"
+				],
+				"execution_count": 49
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Incremental Read from Silver CDF (storefront_registry)\n",
+					"\n",
+					"# Track latest inspected version per Silver source so watermarks advance\n",
+					"# atomically only after `write_to_gold_scd1()` succeeds in Cell 5.\n",
+					"source_versions = {}\n",
+					"\n",
+					"# Read only newly inserted, updated, or deleted store records from Silver CDF\n",
+					"# since the last committed watermark for `Dim_Store`.\n",
+					"v_store = read_silver_cdf(\n",
+					"    silver_table=\"storefront_registry\",\n",
+					"    gold_table=\"Dim_Store\",\n",
+					"    temp_view=\"Inc_Store\",\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")\n",
+					"if v_store is not None:\n",
+					"    source_versions[\"storefront_registry\"] = v_store\n",
+					"\n",
+					"print(f\"Captured Silver versions: {source_versions}\")"
+				],
+				"execution_count": 50
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Deduplicate Batch & Shape Gold Staging View\n",
+					"\n",
+					"# Defense-in-depth guard: exclude any null Business Keys (`Store_ID`).\n",
+					"df_inc = spark.table(\"Inc_Store\").filter(F.col(\"Store_ID\").isNotNull())\n",
+					"\n",
+					"# Collapse multiple commits for the same `Store_ID` within a single CDF batch\n",
+					"# down to the single latest state so the downstream MERGE never conflicts.\n",
+					"order_cols = [\n",
+					"    F.col(c).desc()\n",
+					"    for c in [\"_commit_version\", \"ingest_timestamp\", \"Last_Updated\", \"batch_id\"]\n",
+					"    if c in df_inc.columns\n",
+					"]\n",
+					"\n",
+					"if order_cols:\n",
+					"    w = Window.partitionBy(\"Store_ID\").orderBy(*order_cols)\n",
+					"    df_dedup = (\n",
+					"        df_inc\n",
+					"        .withColumn(\"_rn\", F.row_number().over(w))\n",
+					"        .filter(F.col(\"_rn\") == 1)\n",
+					"        .drop(\"_rn\")\n",
+					"    )\n",
+					"else:\n",
+					"    df_dedup = df_inc.dropDuplicates([\"Store_ID\"])\n",
+					"\n",
+					"df_dedup.createOrReplaceTempView(\"stg_store_dedup\")\n",
+					"\n",
+					"# Project and cast columns into the exact Gold `Dim_Store` business schema.\n",
+					"# Descriptive attributes are copied as-is so NULLs are preserved cleanly.\n",
+					"spark.sql(\"\"\"\n",
+					"CREATE OR REPLACE TEMP VIEW Gold_Dim_Store_Staged AS\n",
+					"SELECT\n",
+					"    Store_ID,\n",
+					"    Store_Name,\n",
+					"    Store_Type,\n",
+					"    Sales_Channel,\n",
+					"    Country,\n",
+					"    Currency,\n",
+					"    CAST(Launch_Date AS DATE) AS Launch_Date,\n",
+					"    _is_deleted\n",
+					"FROM stg_store_dedup\n",
+					"\"\"\")\n",
+					"\n",
+					"print(f\"Staged Gold_Dim_Store_Staged rows: {spark.table('Gold_Dim_Store_Staged').count()}\")"
+				],
+				"execution_count": 51
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Write SCD Type 1 Dimension & Advance Watermarks\n",
+					"\n",
+					"# Seed row for the `-1` Unknown member on Run #1 matching your exact design:\n",
+					"# `Store_ID = 'UNKNOWN'` (cannot clash with real STR-xx IDs) and NULL attributes.\n",
+					"unknown_store_row = {\n",
+					"    \"Store_ID\": \"UNKNOWN\",\n",
+					"    \"Store_Name\": \"Unknown\",\n",
+					"    \"Store_Type\": None,\n",
+					"    \"Sales_Channel\": None,\n",
+					"    \"Country\": None,\n",
+					"    \"Currency\": None,\n",
+					"    \"Launch_Date\": None\n",
+					"}\n",
+					"\n",
+					"# Initialize `gold.Dim_Store` on Run #1 (with `-1` Unknown + 1-based `Store_SK`)\n",
+					"# or incrementally upsert SCD Type 1 changes on Run #2+ (keeping `Store_SK` stable).\n",
+					"write_to_gold_scd1(\n",
+					"    staged_view=\"Gold_Dim_Store_Staged\",\n",
+					"    table_name=\"Dim_Store\",\n",
+					"    bk_cols=\"Store_ID\",\n",
+					"    sk_col=\"Store_SK\",\n",
+					"    unknown_row=unknown_store_row,\n",
+					"    delete_on_source_delete=False,\n",
+					"    source_versions=source_versions,\n",
+					"    run_id=run_id,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 52
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Post-Write Data Quality & Integrity Validation Checks (V1–V8 + Distribution)\n",
+					"\n",
+					"lake_base = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
+					"gold_path = f\"{lake_base}/gold/Dim_Store\"\n",
+					"silver_store_path = f\"{lake_base}/silver/storefront_registry\"\n",
+					"silver_orders_path = f\"{lake_base}/silver/order_transactions\"\n",
+					"\n",
+					"# V1–V4: Row Counts (Gold = Silver + 1, expected 8 & 9), Key Uniqueness, and `-1` Unknown Row\n",
+					"print(\"=== V1–V4: Summary Counts & Key Uniqueness ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_store_path}`) AS V1_Silver_Rows,\n",
+					"    COUNT(*)                                           AS V1_Gold_Rows,\n",
+					"    COUNT(*) - COUNT(DISTINCT Store_SK)                AS V2_Duplicate_SKs,\n",
+					"    COUNT(*) - COUNT(DISTINCT Store_ID)                AS V3_Duplicate_Store_IDs,\n",
+					"    SUM(CASE WHEN Store_SK = -1 AND Store_ID = 'UNKNOWN' THEN 1 ELSE 0 END) AS V4_Unknown_Rows\n",
+					"FROM delta.`{gold_path}`\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# V5–V6: Silver-to-Gold Parity Checks (Both Expected = 0)\n",
+					"print(\"=== V5–V6: Silver-to-Gold Parity Checks (Expected = 0) ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_store_path}` s\n",
+					"     LEFT ANTI JOIN delta.`{gold_path}` d ON d.Store_ID = s.Store_ID\n",
+					"    ) AS V5_Missing_In_Gold,\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_store_path}` s\n",
+					"     JOIN delta.`{gold_path}` d ON d.Store_ID = s.Store_ID\n",
+					"     WHERE NOT (s.Store_Name <=> d.Store_Name)\n",
+					"        OR NOT (s.Store_Type <=> d.Store_Type)\n",
+					"        OR NOT (s.Sales_Channel <=> d.Sales_Channel)\n",
+					"        OR NOT (s.Country <=> d.Country)\n",
+					"        OR NOT (s.Currency <=> d.Currency)\n",
+					"        OR NOT (s.Launch_Date <=> d.Launch_Date)\n",
+					"    ) AS V6_Mismatched_Rows\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# V7–V8: NULL Check on Real Rows (All Expected = 0) & Fact_Sales Store Mapping (Expected = 100)\n",
+					"print(\"=== V7–V8: NULL Preservation & Fact_Sales Referential Check ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    SUM(CASE WHEN Store_Name IS NULL THEN 1 ELSE 0 END)    AS V7_Null_Store_Name,\n",
+					"    SUM(CASE WHEN Store_Type IS NULL THEN 1 ELSE 0 END)    AS V7_Null_Store_Type,\n",
+					"    SUM(CASE WHEN Sales_Channel IS NULL THEN 1 ELSE 0 END) AS V7_Null_Sales_Channel,\n",
+					"    SUM(CASE WHEN Country IS NULL THEN 1 ELSE 0 END)       AS V7_Null_Country,\n",
+					"    SUM(CASE WHEN Currency IS NULL THEN 1 ELSE 0 END)      AS V7_Null_Currency,\n",
+					"    SUM(CASE WHEN Launch_Date IS NULL THEN 1 ELSE 0 END)   AS V7_Null_Launch_Date,\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_orders_path}` o\n",
+					"     LEFT JOIN delta.`{gold_path}` d ON d.Store_ID = NULLIF(TRIM(o.Store_ID), '')\n",
+					"     WHERE d.Store_SK IS NULL\n",
+					"    ) AS V8_Unmapped_Orders_To_Minus_1\n",
+					"FROM delta.`{gold_path}`\n",
+					"WHERE Store_SK <> -1\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# Sales_Channel distribution (expected: web = 4, app = 4, NULL = 1 for the -1 Unknown row)\n",
+					"print(\"=== Sales_Channel Distribution & Sample Preview ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT Sales_Channel, COUNT(*) AS Cnt\n",
+					"FROM delta.`{gold_path}`\n",
+					"GROUP BY Sales_Channel\n",
+					"ORDER BY Sales_Channel\n",
+					"\"\"\").show()\n",
+					"\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT Store_SK, Store_ID, Store_Name, Store_Type, Sales_Channel, Country, Currency, Launch_Date\n",
+					"FROM delta.`{gold_path}`\n",
+					"ORDER BY Store_SK\n",
+					"\"\"\").show(truncate=False)"
+				],
+				"execution_count": 53
+			}
+		]
+	}
+}
