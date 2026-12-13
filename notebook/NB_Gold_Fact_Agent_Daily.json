@@ -20,7 +20,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "a628cf6d-88a8-4778-bc61-b05f25f71127"
+				"spark.autotune.trackingId": "a4903dbf-1120-4c14-8b5f-440a58dc5caa"
 			}
 		},
 		"metadata": {
@@ -56,7 +56,7 @@
 				"source": [
 					"%run Utils/NB_Gold_Utils"
 				],
-				"execution_count": 2
+				"execution_count": 1
 			},
 			{
 				"cell_type": "code",
@@ -65,7 +65,7 @@
 					"from delta.tables import DeltaTable\n",
 					"from pyspark.sql import Window, functions as F"
 				],
-				"execution_count": 3
+				"execution_count": 2
 			},
 			{
 				"cell_type": "markdown",
@@ -124,7 +124,7 @@
 					"\n",
 					"print(f\"Starting NB_Gold_Fact_Agent_Daily | run_id={run_id} | Target={fact_path}\")"
 				],
-				"execution_count": 4
+				"execution_count": 3
 			},
 			{
 				"cell_type": "code",
@@ -146,7 +146,7 @@
 					"\n",
 					"print(f\"Starting NB_Gold_Fact_Agent_Daily | run_id={run_id} | Target={fact_path}\")"
 				],
-				"execution_count": 5
+				"execution_count": 4
 			},
 			{
 				"cell_type": "code",
@@ -173,7 +173,7 @@
 					"\n",
 					"print(f\"Captured Silver versions: {source_versions}\")"
 				],
-				"execution_count": 6
+				"execution_count": 5
 			},
 			{
 				"cell_type": "code",
@@ -245,7 +245,7 @@
 					"df_staged.createOrReplaceTempView(\"Gold_Fact_Agent_Daily_Staged\")\n",
 					"print(f\"Staged incremental daily agent scorecards: {df_staged.count()}\")"
 				],
-				"execution_count": 7
+				"execution_count": 6
 			},
 			{
 				"cell_type": "code",
@@ -402,7 +402,7 @@
 					"    )\n",
 					"    print(f\"Incremental MERGE completed on {fact_path}\")"
 				],
-				"execution_count": 12
+				"execution_count": 7
 			},
 			{
 				"cell_type": "code",
@@ -431,7 +431,7 @@
 					"\n",
 					"print(\"Registered gold.Fact_Agent_Daily and committed Silver watermarks.\")"
 				],
-				"execution_count": 13
+				"execution_count": 8
 			},
 			{
 				"cell_type": "code",
@@ -479,7 +479,7 @@
 					"print(\"V6 - Sample Gold Fact Rows:\")\n",
 					"df_gold.show(5, truncate=False)"
 				],
-				"execution_count": 14
+				"execution_count": 9
 			}
 		]
 	}

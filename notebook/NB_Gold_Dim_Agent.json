@@ -20,7 +20,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "e11e5952-3ac3-42fb-b183-9b61cc400da6"
+				"spark.autotune.trackingId": "2c04e28b-bc38-4eb4-9d57-980656115eac"
 			}
 		},
 		"metadata": {
@@ -56,7 +56,7 @@
 				"source": [
 					"%run Utils/NB_Gold_Utils"
 				],
-				"execution_count": 8
+				"execution_count": 3
 			},
 			{
 				"cell_type": "code",
@@ -64,7 +64,7 @@
 					"from datetime import datetime, timezone\n",
 					"from pyspark.sql import Window, functions as F"
 				],
-				"execution_count": 9
+				"execution_count": 4
 			},
 			{
 				"cell_type": "code",
@@ -82,7 +82,7 @@
 					"\n",
 					"print(f\"Starting NB_Gold_Dim_Agent | run_id={run_id}\")"
 				],
-				"execution_count": 10
+				"execution_count": 5
 			},
 			{
 				"cell_type": "code",
@@ -109,7 +109,7 @@
 					"\n",
 					"print(f\"Captured Silver versions: {source_versions}\")"
 				],
-				"execution_count": 11
+				"execution_count": 6
 			},
 			{
 				"cell_type": "code",
@@ -171,7 +171,7 @@
 					"\n",
 					"print(f\"Staged Gold_Dim_Agent_Staged rows: {spark.table('Gold_Dim_Agent_Staged').count()}\")"
 				],
-				"execution_count": 12
+				"execution_count": 7
 			},
 			{
 				"cell_type": "code",
@@ -229,7 +229,7 @@
 					"    \"Shift_End\": \"Unknown\"\n",
 					"}\n",
 					"\n",
-					"# Initialize `gold.Dim_Agent` on Run #1 or incrementally merge SCD2 changes on Run #2+.\n",
+					"# 4. Initialize `gold.Dim_Agent` on Run #1 or incrementally merge SCD2 changes on Run #2+.\n",
 					"write_to_gold_scd2(\n",
 					"    staged_view=\"Gold_Dim_Agent_Staged\",\n",
 					"    table_name=\"Dim_Agent\",\n",
@@ -244,9 +244,52 @@
 					"    container=container,\n",
 					"    base_folder=base_folder\n",
 					")\n",
-					""
+					"\n",
+					"# 5. Backdate Initial Version 1 `Effective_Start_Date` to `1900-01-01 00:00:00`:\n",
+					"#    `write_to_gold_scd2()` stamps brand-new rows with the pipeline ingestion\n",
+					"#    timestamp (`current_timestamp()`). Backdating ONLY the earliest version\n",
+					"#    (`_ver_rank == 1`) of each real agent (`Agent_SK != -1`) ensures historical\n",
+					"#    facts from 2024–2026 match their baseline agent profile, while Version 2+\n",
+					"#    rows preserve their exact SCD Type 2 change timestamps.\n",
+					"dim_agent_path = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}/gold/Dim_Agent\"\n",
+					"df_da = spark.read.format(\"delta\").load(dim_agent_path)\n",
+					"\n",
+					"w_first = Window.partitionBy(\"Agent_ID\").orderBy(F.col(\"Effective_Start_Date\").asc())\n",
+					"baseline_ts = F.lit(\"1900-01-01 00:00:00\").cast(\"timestamp\")\n",
+					"\n",
+					"needs_backdate = (\n",
+					"    df_da\n",
+					"    .withColumn(\"_ver_rank\", F.row_number().over(w_first))\n",
+					"    .filter(\n",
+					"        (F.col(\"Agent_SK\") != -1)\n",
+					"        & (F.col(\"_ver_rank\") == 1)\n",
+					"        & (F.col(\"Effective_Start_Date\") > baseline_ts)\n",
+					"    )\n",
+					"    .count()\n",
+					")\n",
+					"\n",
+					"if needs_backdate > 0:\n",
+					"    df_da_fixed = (\n",
+					"        df_da\n",
+					"        .withColumn(\"_ver_rank\", F.row_number().over(w_first))\n",
+					"        .withColumn(\n",
+					"            \"Effective_Start_Date\",\n",
+					"            F.when((F.col(\"Agent_SK\") != -1) & (F.col(\"_ver_rank\") == 1), baseline_ts)\n",
+					"             .otherwise(F.col(\"Effective_Start_Date\"))\n",
+					"        )\n",
+					"        .drop(\"_ver_rank\")\n",
+					"    )\n",
+					"    (\n",
+					"        df_da_fixed.write.format(\"delta\")\n",
+					"        .mode(\"overwrite\")\n",
+					"        .option(\"overwriteSchema\", \"true\")\n",
+					"        .save(dim_agent_path)\n",
+					"    )\n",
+					"    print(f\"Backdated {needs_backdate} initial Version 1 Dim_Agent rows to 1900-01-01 00:00:00.\")\n",
+					"else:\n",
+					"    print(\"All Version 1 Dim_Agent rows already anchored at 1900-01-01 00:00:00.\")"
 				],
-				"execution_count": 13
+				"execution_count": 8
 			},
 			{
 				"cell_type": "code",
@@ -307,7 +350,7 @@
 					"LIMIT 6\n",
 					"\"\"\").show(truncate=False)"
 				],
-				"execution_count": 14
+				"execution_count": 9
 			}
 		]
 	}
