@@ -1,0 +1,261 @@
+{
+	"name": "NB_Gold_Dim_Customer",
+	"properties": {
+		"folder": {
+			"name": "03_Gold"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "4c134b09-c576-4ef3-bb0f-8ab93db7030f"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
+			},
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net"
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"automaticScaleJobs": false
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"%run Utils/NB_Gold_Utils"
+				],
+				"execution_count": 8
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"from datetime import datetime, timezone\n",
+					"from pyspark.sql import Window, functions as F"
+				],
+				"execution_count": 9
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Pipeline Parameters & Spark Performance Config\n",
+					"\n",
+					"# Default runtime parameters (overridden automatically when triggered by an\n",
+					"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
+					"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"\n",
+					"# Prevent Catalyst optimizer Java Heap OOM on `sparkpool01` during MERGE plans.\n",
+					"spark.conf.set(\"spark.sql.constraintPropagation.enabled\", \"false\")\n",
+					"\n",
+					"print(f\"Starting NB_Gold_Dim_Customer | run_id={run_id}\")"
+				],
+				"execution_count": 10
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Incremental Read from Silver CDF# Track latest inspected version per Silver source so watermarks advance\n",
+					"\n",
+					"# atomically only after `write_to_gold_scd1()` succeeds in Cell 5.\n",
+					"source_versions = {}\n",
+					"\n",
+					"# Read only newly inserted, updated, or deleted customer records from Silver CDF\n",
+					"# since the last committed watermark for `Dim_Customer`.\n",
+					"v_cust = read_silver_cdf(\n",
+					"    silver_table=\"customer_registry\",\n",
+					"    gold_table=\"Dim_Customer\",\n",
+					"    temp_view=\"Inc_Customer\",\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")\n",
+					"if v_cust is not None:\n",
+					"    source_versions[\"customer_registry\"] = v_cust\n",
+					"\n",
+					"print(f\"Captured Silver versions: {source_versions}\")"
+				],
+				"execution_count": 11
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Deduplicate Batch & Shape Gold Staging View\n",
+					"\n",
+					"# Defense-in-depth guard: exclude any null Business Keys (`Customer_ID`).\n",
+					"df_inc = spark.table(\"Inc_Customer\").filter(F.col(\"Customer_ID\").isNotNull())\n",
+					"\n",
+					"# Collapse multiple commits for the same `Customer_ID` within a single CDF batch\n",
+					"# down to the single latest state so the downstream MERGE never conflicts.\n",
+					"order_cols = [\n",
+					"    F.col(c).desc()\n",
+					"    for c in [\"_commit_version\", \"ingest_timestamp\", \"Last_Updated\", \"batch_id\"]\n",
+					"    if c in df_inc.columns\n",
+					"]\n",
+					"\n",
+					"if order_cols:\n",
+					"    w = Window.partitionBy(\"Customer_ID\").orderBy(*order_cols)\n",
+					"    df_dedup = (\n",
+					"        df_inc\n",
+					"        .withColumn(\"_rn\", F.row_number().over(w))\n",
+					"        .filter(F.col(\"_rn\") == 1)\n",
+					"        .drop(\"_rn\")\n",
+					"    )\n",
+					"else:\n",
+					"    df_dedup = df_inc.dropDuplicates([\"Customer_ID\"])\n",
+					"\n",
+					"df_dedup.createOrReplaceTempView(\"stg_customer_dedup\")\n",
+					"\n",
+					"# Project and cast columns into the exact Gold `Dim_Customer` business schema.\n",
+					"# Descriptive attributes are copied as-is so NULLs are preserved cleanly.\n",
+					"spark.sql(\"\"\"\n",
+					"CREATE OR REPLACE TEMP VIEW Gold_Dim_Customer_Staged AS\n",
+					"SELECT\n",
+					"    Customer_ID,\n",
+					"    Customer_Name,\n",
+					"    Email,\n",
+					"    Country,\n",
+					"    Preferred_Language,\n",
+					"    CAST(Signup_Date AS DATE) AS Signup_Date,\n",
+					"    _is_deleted\n",
+					"FROM stg_customer_dedup\n",
+					"\"\"\")\n",
+					"\n",
+					"print(f\"Staged Gold_Dim_Customer_Staged rows: {spark.table('Gold_Dim_Customer_Staged').count()}\")"
+				],
+				"execution_count": 12
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Write SCD Type 1 Dimension & Advance Watermarks\n",
+					"\n",
+					"\n",
+					"# Seed row for the `-1` Unknown member on Run #1 matching your exact design:\n",
+					"# `Customer_ID = 'UNKNOWN'` (cannot clash with real CUS-xxxxxx IDs) and NULL attributes.\n",
+					"unknown_customer_row = {\n",
+					"    \"Customer_ID\": \"UNKNOWN\",\n",
+					"    \"Customer_Name\": \"Unknown\",\n",
+					"    \"Email\": None,\n",
+					"    \"Country\": None,\n",
+					"    \"Preferred_Language\": None,\n",
+					"    \"Signup_Date\": None\n",
+					"}\n",
+					"\n",
+					"# Initialize `gold.Dim_Customer` on Run #1 (with `-1` Unknown + 1-based `Customer_SK`)\n",
+					"# or incrementally upsert SCD Type 1 changes on Run #2+ (keeping `Customer_SK` stable).\n",
+					"write_to_gold_scd1(\n",
+					"    staged_view=\"Gold_Dim_Customer_Staged\",\n",
+					"    table_name=\"Dim_Customer\",\n",
+					"    bk_cols=\"Customer_ID\",\n",
+					"    sk_col=\"Customer_SK\",\n",
+					"    unknown_row=unknown_customer_row,\n",
+					"    delete_on_source_delete=False,\n",
+					"    source_versions=source_versions,\n",
+					"    run_id=run_id,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 13
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Post-Write Integrity & Uniqueness Validation Checks\n",
+					"\n",
+					"lake_base = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
+					"gold_path = f\"{lake_base}/gold/Dim_Customer\"\n",
+					"silver_cust_path = f\"{lake_base}/silver/customer_registry\"\n",
+					"silver_orders_path = f\"{lake_base}/silver/order_transactions\"\n",
+					"\n",
+					"# V1–V4: Row Counts (Gold = Silver + 1), Key Uniqueness, and `-1` Unknown Member\n",
+					"print(\"=== V1–V4: Summary Counts & Key Uniqueness ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_cust_path}`) AS V1_Silver_Rows,\n",
+					"    COUNT(*)                                          AS V1_Gold_Rows,\n",
+					"    COUNT(*) - COUNT(DISTINCT Customer_SK)            AS V2_Duplicate_SKs,\n",
+					"    COUNT(*) - COUNT(DISTINCT Customer_ID)            AS V3_Duplicate_Customer_IDs,\n",
+					"    SUM(CASE WHEN Customer_SK = -1 AND Customer_ID = 'UNKNOWN' THEN 1 ELSE 0 END) AS V4_Unknown_Rows\n",
+					"FROM delta.`{gold_path}`\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# V5–V6: Completeness & Attribute Parity Between Silver and Gold (Both Expected = 0)\n",
+					"print(\"=== V5–V6: Silver-to-Gold Parity Checks (Expected = 0) ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_cust_path}` s\n",
+					"     LEFT ANTI JOIN delta.`{gold_path}` d ON d.Customer_ID = s.Customer_ID\n",
+					"    ) AS V5_Missing_In_Gold,\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_cust_path}` s\n",
+					"     JOIN delta.`{gold_path}` d ON d.Customer_ID = s.Customer_ID\n",
+					"     WHERE NOT (s.Customer_Name <=> d.Customer_Name)\n",
+					"        OR NOT (s.Email <=> d.Email)\n",
+					"        OR NOT (s.Country <=> d.Country)\n",
+					"        OR NOT (s.Preferred_Language <=> d.Preferred_Language)\n",
+					"        OR NOT (s.Signup_Date <=> d.Signup_Date)\n",
+					"    ) AS V6_Mismatched_Rows\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# V7–V8: NULL Preservation (Unknown Row Excluded) & Fact_Sales Referential Readiness\n",
+					"print(\"=== V7–V8: NULL Preservation & Fact_Sales Unmapped Orders Check ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    (SELECT SUM(CASE WHEN Customer_Name IS NULL THEN 1 ELSE 0 END) FROM delta.`{gold_path}` WHERE Customer_SK <> -1) AS V7_Null_Customer_Name,\n",
+					"    (SELECT SUM(CASE WHEN Country IS NULL THEN 1 ELSE 0 END)       FROM delta.`{gold_path}` WHERE Customer_SK <> -1) AS V7_Null_Country,\n",
+					"    (SELECT SUM(CASE WHEN Signup_Date IS NULL THEN 1 ELSE 0 END)   FROM delta.`{gold_path}` WHERE Customer_SK <> -1) AS V7_Null_Signup_Date,\n",
+					"    (SELECT COUNT(*) FROM delta.`{silver_orders_path}` o\n",
+					"     LEFT JOIN delta.`{gold_path}` d ON d.Customer_ID = NULLIF(TRIM(o.Customer_ID), '')\n",
+					"     WHERE d.Customer_SK IS NULL\n",
+					"    ) AS V8_Unmapped_Orders_To_Minus_1\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# Sample preview starting with Customer_SK = -1\n",
+					"print(\"=== Sample Preview ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT Customer_SK, Customer_ID, Customer_Name, Email, Country, Preferred_Language, Signup_Date\n",
+					"FROM delta.`{gold_path}`\n",
+					"ORDER BY Customer_SK\n",
+					"LIMIT 6\n",
+					"\"\"\").show(truncate=False)"
+				],
+				"execution_count": 14
+			}
+		]
+	}
+}
