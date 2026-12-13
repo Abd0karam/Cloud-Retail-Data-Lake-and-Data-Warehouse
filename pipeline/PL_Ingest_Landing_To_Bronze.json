@@ -64,15 +64,15 @@
 							"type": "string"
 						},
 						"storage_account": {
-							"value": "dataengteam",
+							"value": "@pipeline().parameters.p_storage_account",
 							"type": "string"
 						},
 						"container": {
-							"value": "workspace",
+							"value": "@pipeline().parameters.p_container",
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "CloudRetailDataLake",
+							"value": "@pipeline().parameters.p_base_folder",
 							"type": "string"
 						},
 						"tables_json": {
@@ -87,13 +87,32 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			}
 		],
 		"parameters": {
 			"p_run_id": {
-				"type": "string"
+				"type": "string",
+				"defaultValue": "manual"
+			},
+			"p_container": {
+				"type": "string",
+				"defaultValue": "workspace"
+			},
+			"p_storage_account": {
+				"type": "string",
+				"defaultValue": "dataengineerteam"
+			},
+			"p_base_folder": {
+				"type": "string",
+				"defaultValue": "CloudRetailDataLake"
 			}
 		},
 		"annotations": [],

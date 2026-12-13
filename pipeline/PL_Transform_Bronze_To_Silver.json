@@ -3,7 +3,7 @@
 	"properties": {
 		"activities": [
 			{
-				"name": "Notebook1",
+				"name": "Silver_After_Sale_Case_Log",
 				"type": "SynapseNotebook",
 				"dependsOn": [],
 				"policy": {
@@ -20,8 +20,482 @@
 						"type": "NotebookReference"
 					},
 					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
 						"run_id": {
-							"value": "",
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Chat_Log",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Chat_Log",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Customer_Registry",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Customer_Registry",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Email_Handling_Log",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Email_Handling_Log",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Order_Items_Data",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Order_Items_Data",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "NB_Silver_Order_Transactions",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Order_Transactions",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Org_Reporting_Structure",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Org_Reporting_Structure",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Product_Catalog",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Product_Catalog",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Queue_Setup",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Queue_Setup",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Storefront_Registry",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Storefront_Registry",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Telephony_Daily_Scorecard",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Telephony_Daily_Scorecard",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
+				}
+			},
+			{
+				"name": "Silver_Workforce_Roster",
+				"type": "SynapseNotebook",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebook": {
+						"referenceName": "NB_Silver_Workforce_Roster",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "string"
+						},
+						"container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "string"
+						},
+						"base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "string"
+						},
+						"run_id": {
+							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
 							"type": "string"
 						}
 					},
@@ -34,9 +508,21 @@
 			}
 		],
 		"parameters": {
-			"run_id": {
+			"p_storage_account": {
 				"type": "string",
-				"defaultValue": "manual_run"
+				"defaultValue": "dataengineerteam"
+			},
+			"p_container": {
+				"type": "string",
+				"defaultValue": "workspace"
+			},
+			"p_base_folder": {
+				"type": "string",
+				"defaultValue": "CloudRetailDataLake"
+			},
+			"p_run_id": {
+				"type": "string",
+				"defaultValue": "manual"
 			}
 		},
 		"annotations": []
