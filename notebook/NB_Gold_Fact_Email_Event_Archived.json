@@ -1,8 +1,8 @@
 {
-	"name": "NB_Gold_Fact_Email_Event",
+	"name": "NB_Gold_Fact_Email_Event_Archived",
 	"properties": {
 		"folder": {
-			"name": "03_Gold"
+			"name": "Archive/gold_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,
@@ -21,15 +21,16 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "781cebc9-e34a-4a66-b1d3-128e43952a4c"
+				"spark.autotune.trackingId": "160cded3-851b-4d3b-90bc-0e5c1334706d"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
-			"synapse_widget": {
-				"version": "0.1"
-			},
 			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "python"
+			},
 			"language_info": {
 				"name": "python"
 			},
@@ -40,14 +41,13 @@
 				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
-					"authResource": "https://dev.azuresynapse.net",
-					"authHeader": null
+					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
 				"memory": 28,
-				"extraHeader": null
+				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
 		},
