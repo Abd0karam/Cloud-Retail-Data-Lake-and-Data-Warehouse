@@ -1,0 +1,240 @@
+{
+	"name": "NB_Gold_Dim_Date",
+	"properties": {
+		"folder": {
+			"name": "03_Gold"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "14802150-9ad6-4175-87fc-89a42c1e0e62"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
+			},
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net"
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"automaticScaleJobs": false
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"%run Utils/NB_Gold_Utils"
+				],
+				"execution_count": 18
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"from datetime import datetime, timezone\n",
+					"from delta.tables import DeltaTable"
+				],
+				"execution_count": 19
+			},
+			{
+				"cell_type": "markdown",
+				"metadata": {
+					"nteract": {
+						"transient": {
+							"deleting": false
+						}
+					}
+				},
+				"source": [
+					"Cell 1 — Load Shared Gold Utilities: Imports %run ./gold_utils and Delta table helpers into the active Spark session.\n",
+					"\n",
+					"Cell 2 — Set Pipeline Parameters & Spark Config: Sets the ADLS Gen2 path, generates the fallback run_id, and disables constraintPropagation for sparkpool01.\n",
+					"\n",
+					"Cell 3 — Generate Calendar Spine & Unknown Row: Builds the rolling daily calendar (2024-01-01 through Dec 31 of next year) with Date_SK = yyyyMMdd, audit columns (_run_id, _gold_updated_at), and the -1 Unknown row.\n",
+					"\n",
+					"Cell 4 — Write / Incrementally Append Dates & Register Metastore: Creates gold.Dim_Date on Run #1 or merges only newly rolled-over dates on Run #2+, registering the table in the gold database.\n",
+					"\n",
+					"Cell 5 — Validate Boundaries & Key Uniqueness: Confirms zero duplicate Date_SKs, exact min/max calendar dates (2024-01-01 to 2027-12-31), and a single -1 Unknown row."
+				]
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Pipeline Parameters & Spark Performance Config\n",
+					"\n",
+					"# Default runtime parameters (overridden automatically when triggered by an\n",
+					"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
+					"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"\n",
+					"gold_path = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}/gold/Dim_Date\"\n",
+					"\n",
+					"# Prevent Catalyst optimizer Java Heap OOM on `sparkpool01` during MERGE plans.\n",
+					"spark.conf.set(\"spark.sql.constraintPropagation.enabled\", \"false\")\n",
+					"\n",
+					"print(f\"Starting NB_Gold_Dim_Date | run_id={run_id} | Target={gold_path}\")"
+				],
+				"execution_count": 20
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Generate Calendar Spine & Unknown Member Staging\n",
+					"\n",
+					"# Dim_Date is a generated calendar dimension (no Silver CDF source).\n",
+					"# Rolling horizon: 2024-01-01 through Dec 31 of next year (`CURRENT_DATE` year + 1),\n",
+					"# automatically extending by 1 full year every January 1st.\n",
+					"spark.sql(f\"\"\"\n",
+					"CREATE OR REPLACE TEMP VIEW Gold_Dim_Date_Staged AS\n",
+					"\n",
+					"WITH date_spine AS (\n",
+					"    SELECT EXPLODE(\n",
+					"        SEQUENCE(\n",
+					"            DATE '2024-01-01',\n",
+					"            DATE_SUB(ADD_MONTHS(TRUNC(CURRENT_DATE(), 'YEAR'), 24), 1),\n",
+					"            INTERVAL 1 DAY\n",
+					"        )\n",
+					"    ) AS d\n",
+					")\n",
+					"\n",
+					"SELECT\n",
+					"    CAST(DATE_FORMAT(d, 'yyyyMMdd') AS INT)                   AS Date_SK,\n",
+					"    d                                                         AS Full_Date,\n",
+					"    YEAR(d)                                                   AS Year,\n",
+					"    QUARTER(d)                                                AS Quarter,\n",
+					"    CONCAT('Q', QUARTER(d), ' ', YEAR(d))                     AS Quarter_Name,\n",
+					"    MONTH(d)                                                  AS Month,\n",
+					"    DATE_FORMAT(d, 'MMMM')                                    AS Month_Name,\n",
+					"    DATE_FORMAT(d, 'MMM')                                     AS Month_Short,\n",
+					"    DATE_FORMAT(d, 'yyyy-MM')                                 AS Year_Month,\n",
+					"    DAY(d)                                                    AS Day_Of_Month,\n",
+					"    DAYOFYEAR(d)                                              AS Day_Of_Year,\n",
+					"    DAYOFWEEK(d)                                              AS Day_Of_Week,\n",
+					"    DATE_FORMAT(d, 'EEEE')                                    AS Day_Name,\n",
+					"    DATE_FORMAT(d, 'EEE')                                     AS Day_Short,\n",
+					"    WEEKOFYEAR(d)                                             AS Week_Of_Year,\n",
+					"    CASE WHEN DAYOFWEEK(d) IN (1, 7) THEN TRUE ELSE FALSE END AS Is_Weekend,\n",
+					"    CASE WHEN d = LAST_DAY(d)        THEN TRUE ELSE FALSE END AS Is_Month_End,\n",
+					"    '{run_id}'                                                AS _run_id,\n",
+					"    CURRENT_TIMESTAMP()                                       AS _gold_updated_at\n",
+					"FROM date_spine\n",
+					"\n",
+					"UNION ALL\n",
+					"\n",
+					"-- Reserved -1 Unknown member row so Facts with NULL/missing dates map safely\n",
+					"SELECT\n",
+					"    -1                 AS Date_SK,\n",
+					"    CAST(NULL AS DATE) AS Full_Date,\n",
+					"    -1                 AS Year,\n",
+					"    -1                 AS Quarter,\n",
+					"    'Unknown'          AS Quarter_Name,\n",
+					"    -1                 AS Month,\n",
+					"    'Unknown'          AS Month_Name,\n",
+					"    'Unknown'          AS Month_Short,\n",
+					"    'Unknown'          AS Year_Month,\n",
+					"    -1                 AS Day_Of_Month,\n",
+					"    -1                 AS Day_Of_Year,\n",
+					"    -1                 AS Day_Of_Week,\n",
+					"    'Unknown'          AS Day_Name,\n",
+					"    'Unknown'          AS Day_Short,\n",
+					"    -1                 AS Week_Of_Year,\n",
+					"    FALSE              AS Is_Weekend,\n",
+					"    FALSE              AS Is_Month_End,\n",
+					"    '{run_id}'         AS _run_id,\n",
+					"    CURRENT_TIMESTAMP() AS _gold_updated_at\n",
+					"\"\"\")\n",
+					"\n",
+					"print(f\"Staged Gold_Dim_Date_Staged rows: {spark.table('Gold_Dim_Date_Staged').count()}\")"
+				],
+				"execution_count": 21
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Initialize or Incrementally Append New Dates & Register\n",
+					"\n",
+					"# Run #1: Create the Delta table with all dates from 2024-01-01 through next year + (-1) row.\n",
+					"# Run #2+: Idempotent MERGE inserts ONLY newly rolled-over dates (existing Date_SKs stay untouched).\n",
+					"if not DeltaTable.isDeltaTable(spark, gold_path):\n",
+					"    spark.table(\"Gold_Dim_Date_Staged\").write.format(\"delta\").mode(\"overwrite\").save(gold_path)\n",
+					"    print(\"Initial load completed: Dim_Date Delta table created.\")\n",
+					"else:\n",
+					"    spark.sql(f\"\"\"\n",
+					"        MERGE INTO delta.`{gold_path}` AS target\n",
+					"        USING Gold_Dim_Date_Staged AS source\n",
+					"        ON target.Date_SK = source.Date_SK\n",
+					"        WHEN NOT MATCHED THEN INSERT *\n",
+					"    \"\"\")\n",
+					"    print(\"Incremental MERGE completed: appended any newly rolled-over dates.\")\n",
+					"\n",
+					"# Ensure `gold.Dim_Date` is registered in the Synapse SQL Metastore\n",
+					"spark.sql(\"CREATE DATABASE IF NOT EXISTS gold\")\n",
+					"spark.sql(f\"CREATE TABLE IF NOT EXISTS gold.Dim_Date USING DELTA LOCATION '{gold_path}'\")\n",
+					"print(\"Registered gold.Dim_Date in Synapse Metastore.\")"
+				],
+				"execution_count": 22
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Post-Write Validation Checks\n",
+					"\n",
+					"# Check 1: Verify row count, strict Date_SK uniqueness, date boundaries, and single -1 Unknown row\n",
+					"print(\"=== 1. Summary Counts & Boundary Checks ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    COUNT(*)                                      AS Total_Rows,\n",
+					"    COUNT(DISTINCT Date_SK)                       AS Distinct_SKs,\n",
+					"    COUNT(*) - COUNT(DISTINCT Date_SK)            AS Duplicate_SKs,\n",
+					"    MIN(Full_Date)                                AS Min_Date,\n",
+					"    MAX(Full_Date)                                AS Max_Date,\n",
+					"    SUM(CASE WHEN Date_SK = -1 THEN 1 ELSE 0 END) AS Unknown_Rows\n",
+					"FROM delta.`{gold_path}`\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# Check 2: Preview the -1 Unknown row and the earliest calendar dates\n",
+					"print(\"=== 2. Sample Preview ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT Date_SK, Full_Date, Year, Quarter_Name, Month_Name, Day_Name, Is_Weekend, Is_Month_End\n",
+					"FROM delta.`{gold_path}`\n",
+					"ORDER BY Date_SK\n",
+					"LIMIT 5\n",
+					"\"\"\").show(truncate=False)"
+				],
+				"execution_count": 25
+			}
+		]
+	}
+}
