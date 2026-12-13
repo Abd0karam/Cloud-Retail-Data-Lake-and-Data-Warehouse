@@ -1,0 +1,255 @@
+{
+	"name": "NB_Gold_Dim_Channel",
+	"properties": {
+		"folder": {
+			"name": "03_Gold"
+		},
+		"nbformat": 4,
+		"nbformat_minor": 2,
+		"bigDataPool": {
+			"referenceName": "sparkpool01",
+			"type": "BigDataPoolReference"
+		},
+		"sessionProperties": {
+			"driverMemory": "28g",
+			"driverCores": 4,
+			"executorMemory": "28g",
+			"executorCores": 4,
+			"numExecutors": 2,
+			"conf": {
+				"spark.dynamicAllocation.enabled": "false",
+				"spark.dynamicAllocation.minExecutors": "2",
+				"spark.dynamicAllocation.maxExecutors": "2",
+				"spark.autotune.trackingId": "528bfba5-288d-4e05-a9a3-ee0baf74eaca"
+			}
+		},
+		"metadata": {
+			"saveOutput": true,
+			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
+			},
+			"language_info": {
+				"name": "python"
+			},
+			"a365ComputeOptions": {
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"name": "sparkpool01",
+				"type": "Spark",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"auth": {
+					"type": "AAD",
+					"authResource": "https://dev.azuresynapse.net"
+				},
+				"sparkVersion": "3.5",
+				"nodeCount": 3,
+				"cores": 4,
+				"memory": 28,
+				"automaticScaleJobs": false
+			},
+			"sessionKeepAliveTimeout": 30
+		},
+		"cells": [
+			{
+				"cell_type": "code",
+				"source": [
+					"%run Utils/NB_Gold_Utils"
+				],
+				"execution_count": 1
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"from datetime import datetime, timezone"
+				],
+				"execution_count": 2
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Pipeline Parameters & Spark Performance Config\n",
+					"\n",
+					"\n",
+					"# Default runtime parameters (overridden automatically when triggered by an\n",
+					"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
+					"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
+					"storage_account = \"dataengteam\"\n",
+					"container = \"workspace\"\n",
+					"base_folder = \"CloudRetailDataLake\"\n",
+					"\n",
+					"# Prevent Catalyst optimizer Java Heap OOM on `sparkpool01` during MERGE plans.\n",
+					"spark.conf.set(\"spark.sql.constraintPropagation.enabled\", \"false\")\n",
+					"\n",
+					"print(f\"Starting NB_Gold_Dim_Channel | run_id={run_id}\")"
+				],
+				"execution_count": 3
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Incremental Read from Both Silver CDF Sources\n",
+					"\n",
+					"# Track latest inspected version per Silver source so watermarks advance\n",
+					"# atomically only after `write_to_gold_scd1()` succeeds in Cell 5.\n",
+					"source_versions = {}\n",
+					"\n",
+					"# Source 1: Support channels from `after_sales_case_log`\n",
+					"# `exit_if_empty=False` ensures we still inspect Source 2 even if Source 1 has 0 new commits.\n",
+					"v_cases = read_silver_cdf(\n",
+					"    silver_table=\"after_sales_case_log\",\n",
+					"    gold_table=\"Dim_Channel\",\n",
+					"    temp_view=\"Inc_CaseLog\",\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder,\n",
+					"    exit_if_empty=False\n",
+					")\n",
+					"if v_cases is not None:\n",
+					"    source_versions[\"after_sales_case_log\"] = v_cases\n",
+					"\n",
+					"# Source 2: Retail channels from `storefront_registry`\n",
+					"v_stores = read_silver_cdf(\n",
+					"    silver_table=\"storefront_registry\",\n",
+					"    gold_table=\"Dim_Channel\",\n",
+					"    temp_view=\"Inc_Storefront\",\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder,\n",
+					"    exit_if_empty=False\n",
+					")\n",
+					"if v_stores is not None:\n",
+					"    source_versions[\"storefront_registry\"] = v_stores\n",
+					"\n",
+					"print(f\"Captured Silver versions: {source_versions}\")"
+				],
+				"execution_count": 4
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Union & Deduplicate Distinct Channels into Staging View\n",
+					"\n",
+					"# Combine non-deleted, non-blank channel values across both incremental Silver views.\n",
+					"# `UNION` automatically deduplicates overlapping channels (e.g., 'web' appearing in both).\n",
+					"# Note: `_is_deleted` is fixed to `false` because deleting an individual case or store\n",
+					"# must never delete a shared conformed channel dimension member.\n",
+					"spark.sql(\"\"\"\n",
+					"CREATE OR REPLACE TEMP VIEW Gold_Dim_Channel_Staged AS\n",
+					"SELECT DISTINCT\n",
+					"    Channel_Name,\n",
+					"    false AS _is_deleted\n",
+					"FROM (\n",
+					"    SELECT Channel AS Channel_Name\n",
+					"    FROM Inc_CaseLog\n",
+					"    WHERE _is_deleted = false\n",
+					"      AND Channel IS NOT NULL\n",
+					"      AND TRIM(Channel) <> ''\n",
+					"\n",
+					"    UNION\n",
+					"\n",
+					"    SELECT Sales_Channel AS Channel_Name\n",
+					"    FROM Inc_Storefront\n",
+					"    WHERE _is_deleted = false\n",
+					"      AND Sales_Channel IS NOT NULL\n",
+					"      AND TRIM(Sales_Channel) <> ''\n",
+					")\n",
+					"\"\"\")\n",
+					"\n",
+					"print(f\"Staged Gold_Dim_Channel_Staged rows: {spark.table('Gold_Dim_Channel_Staged').count()}\")"
+				],
+				"execution_count": 5
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Write SCD Type 1 Dimension & Advance Watermarks\n",
+					"\n",
+					"# Seed row for the `-1` Unknown member on first table creation so Fact_Sales and\n",
+					"# Fact_Support_Case map missing/blank channels cleanly to Channel_SK = -1.\n",
+					"unknown_channel_row = {\n",
+					"    \"Channel_Name\": \"Unknown\"\n",
+					"}\n",
+					"\n",
+					"# Initialize `gold.Dim_Channel` on Run #1 (with `-1` Unknown + 1-based `Channel_SK`)\n",
+					"# or incrementally merge any newly introduced channels on Run #2+.\n",
+					"write_to_gold_scd1(\n",
+					"    staged_view=\"Gold_Dim_Channel_Staged\",\n",
+					"    table_name=\"Dim_Channel\",\n",
+					"    bk_cols=\"Channel_Name\",\n",
+					"    sk_col=\"Channel_SK\",\n",
+					"    unknown_row=unknown_channel_row,\n",
+					"    delete_on_source_delete=False,\n",
+					"    source_versions=source_versions,\n",
+					"    run_id=run_id,\n",
+					"    storage_account=storage_account,\n",
+					"    container=container,\n",
+					"    base_folder=base_folder\n",
+					")"
+				],
+				"execution_count": 6
+			},
+			{
+				"cell_type": "code",
+				"source": [
+					"# Post-Write Data Quality & Integrity Validation Checks\n",
+					"\n",
+					"lake_base = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
+					"gold_path = f\"{lake_base}/gold/Dim_Channel\"\n",
+					"cases_path = f\"{lake_base}/silver/after_sales_case_log\"\n",
+					"stores_path = f\"{lake_base}/silver/storefront_registry\"\n",
+					"\n",
+					"# V1–V4: Core Dimension Counts, Surrogate/Natural Key Uniqueness, and `-1` Unknown Row\n",
+					"print(\"=== V1–V4: Summary Counts & Key Uniqueness ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM (\n",
+					"        SELECT Channel AS Channel_Name FROM delta.`{cases_path}` WHERE Channel IS NOT NULL AND TRIM(Channel) <> ''\n",
+					"        UNION\n",
+					"        SELECT Sales_Channel AS Channel_Name FROM delta.`{stores_path}` WHERE Sales_Channel IS NOT NULL AND TRIM(Sales_Channel) <> ''\n",
+					"    )) AS Expected_Source_Channels,\n",
+					"    COUNT(CASE WHEN Channel_SK <> -1 THEN 1 END)                   AS Gold_Channels,\n",
+					"    COUNT(*) - COUNT(DISTINCT Channel_SK)                          AS Duplicate_SKs,\n",
+					"    COUNT(*) - COUNT(DISTINCT Channel_Name)                        AS Duplicate_Natural_Keys,\n",
+					"    SUM(CASE WHEN Channel_SK = -1 AND Channel_Name = 'Unknown' THEN 1 ELSE 0 END) AS Unknown_Rows\n",
+					"FROM delta.`{gold_path}`\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# V5–V9: Completeness, Case/Spelling Consistency, Domain Values & Fact Referential Integrity\n",
+					"print(\"=== V5–V9: Completeness, Domain & Fact Mapping Checks (All Expected = 0) ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT\n",
+					"    (SELECT COUNT(*) FROM (\n",
+					"        SELECT Channel AS Channel_Name FROM delta.`{cases_path}` WHERE Channel IS NOT NULL AND TRIM(Channel) <> ''\n",
+					"        UNION\n",
+					"        SELECT Sales_Channel AS Channel_Name FROM delta.`{stores_path}` WHERE Sales_Channel IS NOT NULL AND TRIM(Sales_Channel) <> ''\n",
+					"    ) s LEFT ANTI JOIN delta.`{gold_path}` d ON d.Channel_Name = s.Channel_Name\n",
+					"    ) AS V5_Missing_In_Gold,\n",
+					"    (SELECT COUNT(*) - COUNT(DISTINCT LOWER(TRIM(Channel_Name))) FROM delta.`{gold_path}`\n",
+					"    ) AS V6_Spelling_Variants,\n",
+					"    (SELECT COUNT(*) FROM delta.`{gold_path}`\n",
+					"     WHERE LOWER(TRIM(Channel_Name)) NOT IN ('phone', 'chat', 'email', 'web', 'app', 'unknown')\n",
+					"    ) AS V7_Unexpected_Domain_Values,\n",
+					"    (SELECT COUNT(*) FROM delta.`{cases_path}` f\n",
+					"     LEFT JOIN delta.`{gold_path}` d ON d.Channel_Name = f.Channel\n",
+					"     WHERE d.Channel_SK IS NULL\n",
+					"    ) AS V8_Unmapped_Support_Cases,\n",
+					"    (SELECT COUNT(*) FROM delta.`{stores_path}` f\n",
+					"     LEFT JOIN delta.`{gold_path}` d ON d.Channel_Name = f.Sales_Channel\n",
+					"     WHERE d.Channel_SK IS NULL\n",
+					"    ) AS V9_Unmapped_Stores\n",
+					"\"\"\").show()\n",
+					"\n",
+					"# Preview all rows in `gold.Dim_Channel`\n",
+					"print(\"=== Sample Preview ===\")\n",
+					"spark.sql(f\"\"\"\n",
+					"SELECT Channel_SK, Channel_Name, _run_id, _gold_updated_at\n",
+					"FROM delta.`{gold_path}`\n",
+					"ORDER BY Channel_SK\n",
+					"\"\"\").show(truncate=False)"
+				],
+				"execution_count": 7
+			}
+		]
+	}
+}

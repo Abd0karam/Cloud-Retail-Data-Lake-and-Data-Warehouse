@@ -1,8 +1,8 @@
 {
-	"name": "NB_Gold_Dim_Channel",
+	"name": "NB_Gold_Dim_Channel_Archived",
 	"properties": {
 		"folder": {
-			"name": "03_Gold"
+			"name": "Archive/gold_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,
@@ -21,15 +21,16 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "94421d6f-2a85-41b8-9058-11d6cf8d9ee6"
+				"spark.autotune.trackingId": "33b75765-a447-4a7d-89a8-77de670bd8d1"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
-			"synapse_widget": {
-				"version": "0.1"
-			},
 			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "python"
+			},
 			"language_info": {
 				"name": "python"
 			},
@@ -40,14 +41,13 @@
 				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
-					"authResource": "https://dev.azuresynapse.net",
-					"authHeader": null
+					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
 				"memory": 28,
-				"extraHeader": null
+				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
 		},
@@ -77,7 +77,8 @@
 					"%%sql\n",
 					"-- Create the Gold database once (a lake database that holds the dimension tables)\n",
 					"CREATE DATABASE IF NOT EXISTS gold"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -104,7 +105,8 @@
 					")\n",
 					"USING DELTA\n",
 					"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Channel'"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -129,7 +131,8 @@
 					"    'Unknown'     -- Natural key placeholder / display label\n",
 					"FROM (SELECT 1 AS x) AS one\n",
 					"WHERE NOT EXISTS (SELECT 1 FROM gold.Dim_Channel WHERE Channel_SK = -1)"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -183,7 +186,8 @@
 					"-- Keep only channels that do not exist in Gold yet\n",
 					"LEFT ANTI JOIN gold.Dim_Channel AS d\n",
 					"    ON d.Channel_Name = s.Channel_Name"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -219,7 +223,8 @@
 					"    WHERE Sales_Channel IS NOT NULL AND TRIM(Sales_Channel) <> ''\n",
 					") AS x) AS Source_Channels,\n",
 					"    (SELECT COUNT(*) FROM gold.Dim_Channel WHERE Channel_SK <> -1) AS Gold_Channels"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -239,7 +244,8 @@
 					"-- V2: Surrogate key must be unique. Expected 0\n",
 					"SELECT COUNT(*) - COUNT(DISTINCT Channel_SK) AS Duplicate_SK\n",
 					"FROM gold.Dim_Channel"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -261,7 +267,8 @@
 					"FROM gold.Dim_Channel\n",
 					"GROUP BY Channel_Name\n",
 					"HAVING COUNT(*) > 1"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -282,7 +289,8 @@
 					"SELECT COUNT(*) AS Unknown_Rows\n",
 					"FROM gold.Dim_Channel\n",
 					"WHERE Channel_SK = -1 AND Channel_Name = 'Unknown'"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -311,7 +319,8 @@
 					"    WHERE Sales_Channel IS NOT NULL AND TRIM(Sales_Channel) <> ''\n",
 					") AS s\n",
 					"LEFT ANTI JOIN gold.Dim_Channel AS d ON d.Channel_Name = s.Channel_Name"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -331,7 +340,8 @@
 					"-- V6: Same channel spelled in different ways (e.g. 'phone' and 'Phone'). We keep values as-is, so we must make sure this never happens. Expected 0\n",
 					"SELECT COUNT(*) - COUNT(DISTINCT LOWER(TRIM(Channel_Name))) AS Spelling_Variants\n",
 					"FROM gold.Dim_Channel"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -352,7 +362,8 @@
 					"SELECT Channel_Name\n",
 					"FROM gold.Dim_Channel\n",
 					"WHERE LOWER(TRIM(Channel_Name)) NOT IN ('phone', 'chat', 'email', 'web', 'app', 'unknown')"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -375,7 +386,8 @@
 					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/after_sales_case_log` AS f\n",
 					"LEFT JOIN gold.Dim_Channel AS d ON d.Channel_Name = f.Channel\n",
 					"WHERE d.Channel_SK IS NULL"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -398,7 +410,8 @@
 					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/storefront_registry` AS f\n",
 					"LEFT JOIN gold.Dim_Channel AS d ON d.Channel_Name = f.Sales_Channel\n",
 					"WHERE d.Channel_SK IS NULL"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -417,7 +430,8 @@
 					"%%sql\n",
 					"-- Final look at the dimension\n",
 					"SELECT * FROM gold.Dim_Channel ORDER BY Channel_SK"
-				]
+				],
+				"execution_count": null
 			}
 		]
 	}
