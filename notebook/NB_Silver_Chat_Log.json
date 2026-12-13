@@ -21,33 +21,33 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "78a24fe6-72d2-4270-9604-d140c815499c"
+				"spark.autotune.trackingId": "89fc490a-27fd-45a3-99dd-0feffc831bc5"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
-			"synapse_widget": {
-				"version": "0.1"
-			},
 			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
+			},
 			"language_info": {
 				"name": "python"
 			},
 			"a365ComputeOptions": {
-				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 				"name": "sparkpool01",
 				"type": "Spark",
-				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
-					"authResource": "https://dev.azuresynapse.net",
-					"authHeader": null
+					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
 				"memory": 28,
-				"extraHeader": null
+				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
 		},
@@ -62,11 +62,11 @@
 				"source": [
 					"run_id = \"default_interactive_run\"\n",
 					"silver_folder = \"silver\"\n",
-					"storage_account = \"dataengteam\"\n",
+					"storage_account = \"dataengineerteam\"\n",
 					"container = \"workspace\"\n",
 					"base_folder = \"CloudRetailDataLake\""
 				],
-				"execution_count": 32
+				"execution_count": 1
 			},
 			{
 				"cell_type": "code",
@@ -78,7 +78,7 @@
 					"%run Utils/NB_Silver_Utils\n",
 					""
 				],
-				"execution_count": 33
+				"execution_count": 2
 			},
 			{
 				"cell_type": "code",
@@ -94,7 +94,7 @@
 					"    base_folder=base_folder\n",
 					")"
 				],
-				"execution_count": 34
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -207,7 +207,7 @@
 					"FROM RankedChats\n",
 					"WHERE rn = 1 OR Chat_ID IS NULL;"
 				],
-				"execution_count": 35
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -225,7 +225,7 @@
 					"    base_folder=base_folder\n",
 					")"
 				],
-				"execution_count": 36
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",

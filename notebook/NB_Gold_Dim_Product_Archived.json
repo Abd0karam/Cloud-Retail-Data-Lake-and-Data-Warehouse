@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "f667dcfc-8f6f-457d-9188-90d2793413fa"
+				"spark.autotune.trackingId": "f2c56d79-cb30-472e-8255-0768aca52897"
 			}
 		},
 		"metadata": {
@@ -29,16 +29,16 @@
 			"enableDebugMode": false,
 			"kernelspec": {
 				"name": "synapse_pyspark",
-				"display_name": "python"
+				"display_name": "Synapse PySpark"
 			},
 			"language_info": {
 				"name": "python"
 			},
 			"a365ComputeOptions": {
-				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 				"name": "sparkpool01",
 				"type": "Spark",
-				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
 					"authResource": "https://dev.azuresynapse.net"
@@ -115,7 +115,7 @@
 					"    In_Stock BOOLEAN\n",
 					")\n",
 					"USING DELTA\n",
-					"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Product'"
+					"LOCATION 'abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Product'"
 				],
 				"execution_count": 2
 			},

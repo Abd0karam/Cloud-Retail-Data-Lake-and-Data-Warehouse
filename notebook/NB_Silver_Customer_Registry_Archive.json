@@ -21,24 +21,24 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "07104520-f5a9-45aa-a20f-5516162ee956"
+				"spark.autotune.trackingId": "a2b07782-c773-41bc-9ea6-e9fb869c666c"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
 			"enableDebugMode": false,
 			"kernelspec": {
-				"name": "synapse_sparksql",
-				"display_name": "sql"
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
 			},
 			"language_info": {
 				"name": "sql"
 			},
 			"a365ComputeOptions": {
-				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 				"name": "sparkpool01",
 				"type": "Spark",
-				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
 					"authResource": "https://dev.azuresynapse.net"
@@ -61,7 +61,7 @@
 					"CREATE OR REPLACE TEMP VIEW Bronze_Customer_Registry AS\n",
 					"\n",
 					"SELECT *\n",
-					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/customer_registry`;"
+					"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/customer_registry`;"
 				],
 				"execution_count": 15
 			},

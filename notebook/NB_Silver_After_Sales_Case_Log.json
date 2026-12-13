@@ -21,33 +21,33 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "9034a890-d4ad-4d23-b42e-546a6df00645"
+				"spark.autotune.trackingId": "acd68432-f872-4a13-b01d-88ec9b33c616"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
-			"synapse_widget": {
-				"version": "0.1"
-			},
 			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
+			},
 			"language_info": {
 				"name": "python"
 			},
 			"a365ComputeOptions": {
-				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 				"name": "sparkpool01",
 				"type": "Spark",
-				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
-					"authResource": "https://dev.azuresynapse.net",
-					"authHeader": null
+					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
 				"memory": 28,
-				"extraHeader": null
+				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
 		},
@@ -63,11 +63,11 @@
 				"source": [
 					"run_id = \"default_interactive_run\"\n",
 					"silver_folder = \"silver\"\n",
-					"storage_account = \"dataengteam\"\n",
+					"storage_account = \"dataengineerteam\"\n",
 					"container = \"workspace\"\n",
 					"base_folder = \"CloudRetailDataLake\""
 				],
-				"execution_count": 6
+				"execution_count": 1
 			},
 			{
 				"cell_type": "code",
@@ -75,7 +75,7 @@
 					"\n",
 					"%run Utils/NB_Silver_Utils"
 				],
-				"execution_count": 7
+				"execution_count": 2
 			},
 			{
 				"cell_type": "code",
@@ -89,7 +89,7 @@
 					"    base_folder=base_folder\n",
 					")"
 				],
-				"execution_count": 8
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -213,7 +213,7 @@
 					"-- Filter out `update_preimage` so only new states (`insert`, `update_postimage`, `delete`) proceed.\n",
 					"WHERE _change_type != 'update_preimage';"
 				],
-				"execution_count": 9
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -321,7 +321,7 @@
 					"\n",
 					"FROM Silver_After_Sales_Case_Log_Standardized;"
 				],
-				"execution_count": 10
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -383,7 +383,7 @@
 					"WHERE rn = 1\n",
 					"   OR case_id IS NULL;"
 				],
-				"execution_count": 11
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -506,7 +506,7 @@
 					"\n",
 					"FROM Silver_After_Sales_Case_Log_Deduplicated;"
 				],
-				"execution_count": 12
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -540,7 +540,7 @@
 					"    base_folder=base_folder\n",
 					")"
 				],
-				"execution_count": 14
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -561,7 +561,8 @@
 					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine/silver/after_sales_case_log/default_interactive_run`\n",
 					"GROUP BY Reject_Reason\n",
 					"ORDER BY row_count DESC;"
-				]
+				],
+				"execution_count": null
 			}
 		]
 	}

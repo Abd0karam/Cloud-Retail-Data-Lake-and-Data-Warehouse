@@ -20,7 +20,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "2c04e28b-bc38-4eb4-9d57-980656115eac"
+				"spark.autotune.trackingId": "5a4cb04e-9403-479e-b910-3c916a836b09"
 			}
 		},
 		"metadata": {
@@ -34,10 +34,10 @@
 				"name": "python"
 			},
 			"a365ComputeOptions": {
-				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 				"name": "sparkpool01",
 				"type": "Spark",
-				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
 					"authResource": "https://dev.azuresynapse.net"
@@ -72,7 +72,7 @@
 					"# Default runtime parameters (overridden automatically when triggered by an\n",
 					"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 					"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-					"storage_account = \"dataengteam\"\n",
+					"storage_account = \"dataengineerteam\"\n",
 					"container = \"workspace\"\n",
 					"base_folder = \"CloudRetailDataLake\"\n",
 					"\n",

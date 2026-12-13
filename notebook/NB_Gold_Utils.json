@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "aaf4a6f7-2ad9-4e67-a643-4e84d3b41251"
+				"spark.autotune.trackingId": "5206867f-4d4e-4491-80af-853d4ddad5ce"
 			}
 		},
 		"metadata": {
@@ -35,10 +35,10 @@
 				"name": "python"
 			},
 			"a365ComputeOptions": {
-				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+				"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 				"name": "sparkpool01",
 				"type": "Spark",
-				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
 					"authResource": "https://dev.azuresynapse.net"
@@ -65,7 +65,7 @@
 					"\n",
 					""
 				],
-				"execution_count": null
+				"execution_count": 1
 			},
 			{
 				"cell_type": "code",
@@ -78,7 +78,7 @@
 					"    temp_view: str,\n",
 					"    silver_folder: str = \"silver\",\n",
 					"    gold_folder: str = \"gold\",\n",
-					"    storage_account: str = \"dataengteam\",\n",
+					"    storage_account: str = \"dataengineerteam\",\n",
 					"    container: str = \"workspace\",\n",
 					"    base_folder: str = \"CloudRetailDataLake\",\n",
 					"    exit_if_empty: bool = True\n",
@@ -259,7 +259,7 @@
 					"    cdf_df.createOrReplaceTempView(temp_view)\n",
 					"    return silver_latest_version"
 				],
-				"execution_count": null
+				"execution_count": 2
 			},
 			{
 				"cell_type": "code",
@@ -309,7 +309,7 @@
 					"        \"\"\")\n",
 					"        print(f\"Updated gold_watermark: ({gold_table}, {silver_table}) -> version {version}\")"
 				],
-				"execution_count": null
+				"execution_count": 3
 			},
 			{
 				"cell_type": "code",
@@ -548,7 +548,7 @@
 					"        # ----------------------------------------------------------------------\n",
 					"        staged_df.unpersist()"
 				],
-				"execution_count": null
+				"execution_count": 4
 			},
 			{
 				"cell_type": "code",
@@ -868,7 +868,7 @@
 					"    finally:\n",
 					"        staged_df.unpersist()"
 				],
-				"execution_count": null
+				"execution_count": 5
 			},
 			{
 				"cell_type": "code",
