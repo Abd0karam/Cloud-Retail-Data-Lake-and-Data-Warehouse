@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"workspaceName": {
+			"value": "callcenterandretail"
+		},
+		"RetailSourceDB_password": {
+			"value": ""
+		},
+		"callcenterandretail-WorkspaceDefaultSqlServer_connectionString": {
+			"value": "Integrated Security=False;Encrypt=True;Connection Timeout=30;Data Source=tcp:callcenterandretail.sql.azuresynapse.net,1433;Initial Catalog=@{linkedService().DBName}"
+		},
+		"RetailSourceDB_properties_typeProperties_server": {
+			"value": "cloudretail-sql-01.database.windows.net"
+		},
+		"RetailSourceDB_properties_typeProperties_database": {
+			"value": "RetailSourceDB"
+		},
+		"RetailSourceDB_properties_typeProperties_userName": {
+			"value": "retailadmin"
+		},
+		"callcenterandretail-WorkspaceDefaultStorage_properties_typeProperties_url": {
+			"value": "https://dataengteam.dfs.core.windows.net"
+		}
+	}
+}
