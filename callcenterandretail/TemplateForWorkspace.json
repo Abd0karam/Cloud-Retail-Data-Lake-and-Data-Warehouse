@@ -1086,7 +1086,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "e11e5952-3ac3-42fb-b183-9b61cc400da6"
+						"spark.autotune.trackingId": "2c04e28b-bc38-4eb4-9d57-980656115eac"
 					}
 				},
 				"metadata": {
@@ -1122,7 +1122,7 @@
 							"%run Utils/NB_Gold_Utils"
 						],
 						"outputs": [],
-						"execution_count": 8
+						"execution_count": 3
 					},
 					{
 						"cell_type": "code",
@@ -1131,7 +1131,7 @@
 							"from pyspark.sql import Window, functions as F"
 						],
 						"outputs": [],
-						"execution_count": 9
+						"execution_count": 4
 					},
 					{
 						"cell_type": "code",
@@ -1150,7 +1150,7 @@
 							"print(f\"Starting NB_Gold_Dim_Agent | run_id={run_id}\")"
 						],
 						"outputs": [],
-						"execution_count": 10
+						"execution_count": 5
 					},
 					{
 						"cell_type": "code",
@@ -1178,7 +1178,7 @@
 							"print(f\"Captured Silver versions: {source_versions}\")"
 						],
 						"outputs": [],
-						"execution_count": 11
+						"execution_count": 6
 					},
 					{
 						"cell_type": "code",
@@ -1241,7 +1241,7 @@
 							"print(f\"Staged Gold_Dim_Agent_Staged rows: {spark.table('Gold_Dim_Agent_Staged').count()}\")"
 						],
 						"outputs": [],
-						"execution_count": 12
+						"execution_count": 7
 					},
 					{
 						"cell_type": "code",
@@ -1299,7 +1299,7 @@
 							"    \"Shift_End\": \"Unknown\"\n",
 							"}\n",
 							"\n",
-							"# Initialize `gold.Dim_Agent` on Run #1 or incrementally merge SCD2 changes on Run #2+.\n",
+							"# 4. Initialize `gold.Dim_Agent` on Run #1 or incrementally merge SCD2 changes on Run #2+.\n",
 							"write_to_gold_scd2(\n",
 							"    staged_view=\"Gold_Dim_Agent_Staged\",\n",
 							"    table_name=\"Dim_Agent\",\n",
@@ -1314,10 +1314,53 @@
 							"    container=container,\n",
 							"    base_folder=base_folder\n",
 							")\n",
-							""
+							"\n",
+							"# 5. Backdate Initial Version 1 `Effective_Start_Date` to `1900-01-01 00:00:00`:\n",
+							"#    `write_to_gold_scd2()` stamps brand-new rows with the pipeline ingestion\n",
+							"#    timestamp (`current_timestamp()`). Backdating ONLY the earliest version\n",
+							"#    (`_ver_rank == 1`) of each real agent (`Agent_SK != -1`) ensures historical\n",
+							"#    facts from 2024–2026 match their baseline agent profile, while Version 2+\n",
+							"#    rows preserve their exact SCD Type 2 change timestamps.\n",
+							"dim_agent_path = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}/gold/Dim_Agent\"\n",
+							"df_da = spark.read.format(\"delta\").load(dim_agent_path)\n",
+							"\n",
+							"w_first = Window.partitionBy(\"Agent_ID\").orderBy(F.col(\"Effective_Start_Date\").asc())\n",
+							"baseline_ts = F.lit(\"1900-01-01 00:00:00\").cast(\"timestamp\")\n",
+							"\n",
+							"needs_backdate = (\n",
+							"    df_da\n",
+							"    .withColumn(\"_ver_rank\", F.row_number().over(w_first))\n",
+							"    .filter(\n",
+							"        (F.col(\"Agent_SK\") != -1)\n",
+							"        & (F.col(\"_ver_rank\") == 1)\n",
+							"        & (F.col(\"Effective_Start_Date\") > baseline_ts)\n",
+							"    )\n",
+							"    .count()\n",
+							")\n",
+							"\n",
+							"if needs_backdate > 0:\n",
+							"    df_da_fixed = (\n",
+							"        df_da\n",
+							"        .withColumn(\"_ver_rank\", F.row_number().over(w_first))\n",
+							"        .withColumn(\n",
+							"            \"Effective_Start_Date\",\n",
+							"            F.when((F.col(\"Agent_SK\") != -1) & (F.col(\"_ver_rank\") == 1), baseline_ts)\n",
+							"             .otherwise(F.col(\"Effective_Start_Date\"))\n",
+							"        )\n",
+							"        .drop(\"_ver_rank\")\n",
+							"    )\n",
+							"    (\n",
+							"        df_da_fixed.write.format(\"delta\")\n",
+							"        .mode(\"overwrite\")\n",
+							"        .option(\"overwriteSchema\", \"true\")\n",
+							"        .save(dim_agent_path)\n",
+							"    )\n",
+							"    print(f\"Backdated {needs_backdate} initial Version 1 Dim_Agent rows to 1900-01-01 00:00:00.\")\n",
+							"else:\n",
+							"    print(\"All Version 1 Dim_Agent rows already anchored at 1900-01-01 00:00:00.\")"
 						],
 						"outputs": [],
-						"execution_count": 13
+						"execution_count": 8
 					},
 					{
 						"cell_type": "code",
@@ -1379,7 +1422,7 @@
 							"\"\"\").show(truncate=False)"
 						],
 						"outputs": [],
-						"execution_count": 14
+						"execution_count": 9
 					}
 				]
 			},
@@ -6065,7 +6108,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "a628cf6d-88a8-4778-bc61-b05f25f71127"
+						"spark.autotune.trackingId": "a4903dbf-1120-4c14-8b5f-440a58dc5caa"
 					}
 				},
 				"metadata": {
@@ -6101,7 +6144,7 @@
 							"%run Utils/NB_Gold_Utils"
 						],
 						"outputs": [],
-						"execution_count": 2
+						"execution_count": 1
 					},
 					{
 						"cell_type": "code",
@@ -6111,7 +6154,7 @@
 							"from pyspark.sql import Window, functions as F"
 						],
 						"outputs": [],
-						"execution_count": 3
+						"execution_count": 2
 					},
 					{
 						"cell_type": "markdown",
@@ -6171,7 +6214,7 @@
 							"print(f\"Starting NB_Gold_Fact_Agent_Daily | run_id={run_id} | Target={fact_path}\")"
 						],
 						"outputs": [],
-						"execution_count": 4
+						"execution_count": 3
 					},
 					{
 						"cell_type": "code",
@@ -6194,7 +6237,7 @@
 							"print(f\"Starting NB_Gold_Fact_Agent_Daily | run_id={run_id} | Target={fact_path}\")"
 						],
 						"outputs": [],
-						"execution_count": 5
+						"execution_count": 4
 					},
 					{
 						"cell_type": "code",
@@ -6222,7 +6265,7 @@
 							"print(f\"Captured Silver versions: {source_versions}\")"
 						],
 						"outputs": [],
-						"execution_count": 6
+						"execution_count": 5
 					},
 					{
 						"cell_type": "code",
@@ -6295,7 +6338,7 @@
 							"print(f\"Staged incremental daily agent scorecards: {df_staged.count()}\")"
 						],
 						"outputs": [],
-						"execution_count": 7
+						"execution_count": 6
 					},
 					{
 						"cell_type": "code",
@@ -6453,7 +6496,7 @@
 							"    print(f\"Incremental MERGE completed on {fact_path}\")"
 						],
 						"outputs": [],
-						"execution_count": 12
+						"execution_count": 7
 					},
 					{
 						"cell_type": "code",
@@ -6483,7 +6526,7 @@
 							"print(\"Registered gold.Fact_Agent_Daily and committed Silver watermarks.\")"
 						],
 						"outputs": [],
-						"execution_count": 13
+						"execution_count": 8
 					},
 					{
 						"cell_type": "code",
@@ -6532,7 +6575,7 @@
 							"df_gold.show(5, truncate=False)"
 						],
 						"outputs": [],
-						"execution_count": 14
+						"execution_count": 9
 					}
 				]
 			},
@@ -6825,7 +6868,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "bf7cca05-e20e-4e9c-bbab-f73ae2dfd15d"
+						"spark.autotune.trackingId": "2739ec99-48cc-4c23-ba72-855eef12b78e"
 					}
 				},
 				"metadata": {
@@ -7687,7 +7730,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "afb19c56-b158-431b-80e9-0745d1becdca"
+						"spark.autotune.trackingId": "48536737-5ab6-47e0-ab26-0ffb8d18bac3"
 					}
 				},
 				"metadata": {
@@ -7712,15 +7755,13 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"automaticScaleJobs": false
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
 				"cells": [
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"%run Utils/NB_Gold_Utils"
 						],
@@ -7729,7 +7770,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"from datetime import datetime, timezone\n",
 							"from delta.tables import DeltaTable\n",
@@ -7740,7 +7780,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"# Pipeline Parameters, ADLS Paths & Spark Performance Guardrails"
 						],
@@ -7775,7 +7814,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"# ==============================================================================\n",
 							"# CELL 2: PIPELINE PARAMETERS, ADLS GEN2 PATHS & SPARK OPTIMIZER CONFIG\n",
@@ -7812,7 +7850,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"# Incremental Read from Silver CDF\n",
 							"\n",
@@ -7847,7 +7884,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"# Schema Validation, Grain Deduplication & Header-vs-Line DQ Audit\n",
 							"\n",
@@ -7971,7 +8007,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"# Star-Schema Surrogate Key Lookups & Delta MERGE\n",
 							"\n",
@@ -8084,7 +8119,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"# Register Synapse Metastore Table & Commit Gold Watermarks\n",
 							"\n",
@@ -8119,7 +8153,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"# Post-Write Data Quality, Financial Reconciliation & Integrity Audit (V1–V7)\n",
 							"\n",
@@ -8622,20 +8655,20 @@
 					"executorMemory": "28g",
 					"executorCores": 4,
 					"numExecutors": 2,
-					"runAsWorkspaceSystemIdentity": false,
 					"conf": {
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "428bf495-9870-4cf8-b189-c13083fc12b8"
+						"spark.autotune.trackingId": "c51f3833-6dc9-455d-b38b-ac9e49ed7583"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
@@ -8646,14 +8679,604 @@
 						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
+					},
+					"sessionKeepAliveTimeout": 30
+				},
+				"cells": [
+					{
+						"cell_type": "code",
+						"source": [
+							"%run Utils/NB_Gold_Utils"
+						],
+						"outputs": [],
+						"execution_count": 34
+					},
+					{
+						"cell_type": "code",
+						"source": [
+							"from datetime import datetime, timezone\n",
+							"from delta.tables import DeltaTable\n",
+							"from pyspark.sql import Window, functions as F"
+						],
+						"outputs": [],
+						"execution_count": 35
+					},
+					{
+						"cell_type": "markdown",
+						"metadata": {
+							"nteract": {
+								"transient": {
+									"deleting": false
+								}
+							}
+						},
+						"source": [
+							"Cell 1 — Load Shared Gold Utilities & Libraries: Runs %run ./gold_utils to bring read_silver_cdf() and _advance_gold_watermarks() into the active Spark session alongside DeltaTable and PySpark Window/SQL functions.\n",
+							"\n",
+							"Cell 2 — Configure Pipeline Parameters, ADLS Paths & Spark Guardrails: Sets run_id and ADLS Gen2 paths (silver_base, gold_base, fact_path, watermark_path) and disables spark.sql.constraintPropagation to avoid Catalyst Java Heap OOM on sparkpool01.\n",
+							"\n",
+							"Cell 3 — Extract Multi-Source Incremental Changes via Silver CDF: Reads incremental commits from both silver/after_sales_case_log and silver/chat_log (exit_if_empty=False), exiting early only when both sources have zero new rows.\n",
+							"\n",
+							"Cell 4 — Deduplicate Grain, Enrich 1:1 Chat Metrics & Compute Durations: Unions direct case commits with cases linked to updated chat sessions, deduplicates on Case_ID, joins 1:1 chat_log metrics, and calculates Case_Duration_Minutes, Case_Duration_Hours, and Chat_Duration_Seconds.\n",
+							"\n",
+							"Cell 5 — Resolve Role-Playing & Dual SCD2 Surrogate Keys and Merge Fact: Performs 2 role-playing Dim_Date joins (Opened, Closed), SCD Type 1 lookups (Dim_Customer, Dim_Queue, Dim_Channel), and 2 SCD Type 2 point-in-time range joins (Handled_By_Agent_SK, Resolved_By_Agent_SK) with -1 Unknown fallbacks, then creates or upserts gold/Fact_Support_Case on Case_ID.\n",
+							"\n",
+							"Cell 6 — Register Synapse Metastore Table & Commit Gold Watermarks: Registers gold.Fact_Support_Case in the Synapse gold Lake Database and commits watermarks for both Silver tables to /control/gold_watermark.\n",
+							"\n",
+							"Cell 7 — Audit Data Quality & Referential Integrity (V1–V6): Verifies Silver-to-Gold row parity, zero duplicate Case_IDs, zero NULL surrogate keys across all 7 foreign keys, -1 Unknown fallback counts, and zero negative durations.\n",
+							""
+						]
+					},
+					{
+						"cell_type": "code",
+						"source": [
+							"# Pipeline Parameters, ADLS Paths & Spark Performance Guardrails\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 2: PIPELINE PARAMETERS, ADLS GEN2 PATHS & SPARK OPTIMIZER CONFIG\n",
+							"# ==============================================================================\n",
+							"# Default runtime parameters:\n",
+							"#   - When run manually in Synapse Studio, `run_id` defaults to a UTC timestamp\n",
+							"#     (`manual_YYYYMMDD_HHMMSS`).\n",
+							"#   - When triggered by an Azure Synapse / Data Factory pipeline, the pipeline\n",
+							"#     overrides these parameters automatically with its active pipeline run ID.\n",
+							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
+							"storage_account = \"dataengteam\"\n",
+							"container = \"workspace\"\n",
+							"base_folder = \"CloudRetailDataLake\"\n",
+							"\n",
+							"# Standardized Medallion ADLS Gen2 ABFSS paths\n",
+							"lake_base      = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
+							"silver_base    = f\"{lake_base}/silver\"\n",
+							"gold_base      = f\"{lake_base}/gold\"\n",
+							"fact_path      = f\"{gold_base}/Fact_Support_Case\"\n",
+							"watermark_path = f\"{lake_base}/control/gold_watermark\"\n",
+							"\n",
+							"# Spark Catalyst Optimizer Guardrail:\n",
+							"# `Fact_Support_Case` joins 7 dimension aliases (including 2 role-playing Date\n",
+							"# joins and 2 SCD Type 2 range joins on `Dim_Agent`) before executing a Delta\n",
+							"# MERGE. Disabling `constraintPropagation` prevents Java Heap OOM on `sparkpool01`.\n",
+							"spark.conf.set(\"spark.sql.constraintPropagation.enabled\", \"false\")\n",
+							"\n",
+							"print(f\"Starting NB_Gold_Fact_Support_Case | run_id={run_id} | Target={fact_path}\")"
+						],
+						"outputs": [],
+						"execution_count": 36
+					},
+					{
+						"cell_type": "code",
+						"source": [
+							"# Incremental Read from Silver CDF (after_sales_case_log & chat_log)\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 3: MULTI-SOURCE INCREMENTAL CHANGE DATA FEED (CDF) EXTRACTION\n",
+							"# ==============================================================================\n",
+							"# Purpose:\n",
+							"#   Tracks latest inspected Delta versions across both driving Silver sources:\n",
+							"#     1. `after_sales_case_log` -> Primary grain source (`Case_ID`).\n",
+							"#     2. `chat_log`             -> 1:1 enrichment source providing live-chat\n",
+							"#                                  wait time, duration, and CSAT rating.\n",
+							"#\n",
+							"# Multi-Source Design Rule (`exit_if_empty=False`):\n",
+							"#   Because an update in EITHER table can modify `Fact_Support_Case` (e.g., a\n",
+							"#   late-arriving chat rating in `chat_log` for an existing `Case_ID`), neither\n",
+							"#   individual `read_silver_cdf()` call exits early on its own. Instead, we\n",
+							"#   exit cleanly only when BOTH incremental views are empty.\n",
+							"# ==============================================================================\n",
+							"source_versions = {}\n",
+							"\n",
+							"# 1. Read incremental commits from primary source: `silver/after_sales_case_log`\n",
+							"v_cases = read_silver_cdf(\n",
+							"    silver_table=\"after_sales_case_log\",\n",
+							"    gold_table=\"Fact_Support_Case\",\n",
+							"    temp_view=\"Inc_Support_Cases\",\n",
+							"    storage_account=storage_account,\n",
+							"    container=container,\n",
+							"    base_folder=base_folder,\n",
+							"    exit_if_empty=False\n",
+							")\n",
+							"if v_cases is not None:\n",
+							"    source_versions[\"after_sales_case_log\"] = v_cases\n",
+							"\n",
+							"# 2. Read incremental commits from 1:1 enrichment source: `silver/chat_log`\n",
+							"v_chats = read_silver_cdf(\n",
+							"    silver_table=\"chat_log\",\n",
+							"    gold_table=\"Fact_Support_Case\",\n",
+							"    temp_view=\"Inc_Chat_Log\",\n",
+							"    storage_account=storage_account,\n",
+							"    container=container,\n",
+							"    base_folder=base_folder,\n",
+							"    exit_if_empty=False\n",
+							")\n",
+							"if v_chats is not None:\n",
+							"    source_versions[\"chat_log\"] = v_chats\n",
+							"\n",
+							"# 3. Combined Early-Exit Guard:\n",
+							"#    If BOTH incremental views have zero rows, nothing changed since the last\n",
+							"#    run—exit cleanly without wasting Spark compute.\n",
+							"case_inc_cnt = spark.table(\"Inc_Support_Cases\").count()\n",
+							"chat_inc_cnt = spark.table(\"Inc_Chat_Log\").count()\n",
+							"\n",
+							"print(f\"Captured Silver versions: {source_versions}\")\n",
+							"print(f\"Incremental rows -> after_sales_case_log: {case_inc_cnt} | chat_log: {chat_inc_cnt}\")\n",
+							"\n",
+							"if case_inc_cnt == 0 and chat_inc_cnt == 0:\n",
+							"    print(\"No incremental changes in either Silver source. Exiting cleanly.\")\n",
+							"    mssparkutils.notebook.exit(\"NO_NEW_DATA\")"
+						],
+						"outputs": [],
+						"execution_count": 37
+					},
+					{
+						"cell_type": "code",
+						"source": [
+							"# Deduplicate Grain, Enrich 1:1 Chat Metrics & Compute Case Durations\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 4: GRAIN DEDUPLICATION, 1:1 CHAT ENRICHMENT & DURATION MEASURES\n",
+							"# ==============================================================================\n",
+							"# Grain Definition of `gold.Fact_Support_Case`:\n",
+							"#   One row per `Case_ID` — capturing customer support case lifecycle dates,\n",
+							"#   status, handling/resolving agents, case resolution duration, and optional\n",
+							"#   1:1 live-chat session metrics (`Chat_ID`, wait time, duration, rating).\n",
+							"# ==============================================================================\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 1: Identify All Affected Cases (Direct Case CDF + Chat-Driven Updates)\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# a) Direct incremental cases from `Inc_Support_Cases`\n",
+							"df_cases_inc = spark.table(\"Inc_Support_Cases\").filter(F.col(\"Case_ID\").isNotNull())\n",
+							"\n",
+							"# b) Late-arriving chat updates: if a row in `Inc_Chat_Log` was inserted or\n",
+							"#    updated (e.g. a customer submitted a post-chat rating), pull its parent\n",
+							"#    case from current Silver `after_sales_case_log` (`_is_deleted = false`) so\n",
+							"#    the case's chat metrics refresh in Gold even if `after_sales_case_log` had\n",
+							"#    no new commit in this batch.\n",
+							"df_changed_chat_cases = (\n",
+							"    spark.table(\"Inc_Chat_Log\")\n",
+							"    .filter(F.col(\"Case_ID\").isNotNull())\n",
+							"    .select(\"Case_ID\")\n",
+							"    .distinct()\n",
+							")\n",
+							"\n",
+							"if df_changed_chat_cases.count() > 0:\n",
+							"    df_cases_from_chats = (\n",
+							"        spark.read.format(\"delta\").load(f\"{silver_base}/after_sales_case_log\").alias(\"all_c\")\n",
+							"        .join(df_changed_chat_cases.alias(\"cc\"), F.col(\"all_c.Case_ID\") == F.col(\"cc.Case_ID\"), \"inner\")\n",
+							"        .select(\"all_c.*\")\n",
+							"        .withColumn(\"_commit_version\", F.lit(-1).cast(\"long\"))\n",
+							"        .withColumn(\"_is_deleted\", F.lit(False))\n",
+							"    )\n",
+							"    df_cases_combined = df_cases_inc.unionByName(df_cases_from_chats, allowMissingColumns=True)\n",
+							"else:\n",
+							"    df_cases_combined = df_cases_inc\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 2: Deterministic Within-Batch Deduplication on Grain `Case_ID`\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# Keeps ONLY the newest event per `Case_ID` (`_commit_version` DESC,\n",
+							"# `Last_Updated` DESC, `Batch_ID` DESC) so Delta MERGE never hits duplicate keys.\n",
+							"w_case = (\n",
+							"    Window.partitionBy(\"Case_ID\")\n",
+							"    .orderBy(\n",
+							"        F.col(\"_commit_version\").desc_nulls_last(),\n",
+							"        F.col(\"Last_Updated\").desc_nulls_last(),\n",
+							"        F.col(\"Batch_ID\").desc_nulls_last()\n",
+							"    )\n",
+							")\n",
+							"\n",
+							"df_cases_dedup = (\n",
+							"    df_cases_combined\n",
+							"    .withColumn(\"_rn\", F.row_number().over(w_case))\n",
+							"    .filter(F.col(\"_rn\") == 1)\n",
+							"    .drop(\"_rn\")\n",
+							")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 3: Full Current 1:1 Deduplicated `chat_log` Lookup\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# Read full current `silver/chat_log` deduplicated to 1 row per `Case_ID` so\n",
+							"# incremental cases always pick up their linked chat session (even if the chat\n",
+							"# arrived in an earlier run) without causing row fan-out.\n",
+							"w_chat = (\n",
+							"    Window.partitionBy(\"Case_ID\")\n",
+							"    .orderBy(F.col(\"Finish_Time\").desc_nulls_last(), F.col(\"Batch_ID\").desc_nulls_last())\n",
+							")\n",
+							"\n",
+							"df_chats_lkp = (\n",
+							"    spark.read.format(\"delta\").load(f\"{silver_base}/chat_log\")\n",
+							"    .filter(F.col(\"Case_ID\").isNotNull())\n",
+							"    .withColumn(\"_rn\", F.row_number().over(w_chat))\n",
+							"    .filter(F.col(\"_rn\") == 1)\n",
+							"    .drop(\"_rn\")\n",
+							")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 4: Left Join Cases + 1:1 Chat & Derive Clean Dates & Fact Measures\n",
+							"# ------------------------------------------------------------------------------\n",
+							"df_staged = (\n",
+							"    df_cases_dedup.alias(\"c\")\n",
+							"    .join(df_chats_lkp.alias(\"ch\"), F.col(\"c.Case_ID\") == F.col(\"ch.Case_ID\"), \"left\")\n",
+							"    .select(\n",
+							"        # Degenerate keys & foreign business keys\n",
+							"        F.col(\"c.Case_ID\"),\n",
+							"        F.col(\"c.Customer_ID\"),\n",
+							"        F.col(\"c.Order_ID\"),\n",
+							"        F.col(\"c.Queue_ID\"),\n",
+							"        F.lower(F.trim(F.col(\"c.Channel\"))).alias(\"Channel_Clean\"),\n",
+							"        F.col(\"c.Reason\").alias(\"Case_Reason\"),\n",
+							"        F.col(\"c.Case_Status\"),\n",
+							"        F.col(\"c.Handled_By_Agent_ID\"),\n",
+							"        F.col(\"c.Resolved_By_Agent_ID\"),\n",
+							"\n",
+							"        # Role-playing case lifecycle dates & SCD2 Agent lookup date\n",
+							"        # (Fallback to `Closed_Date` when `Opened_Datetime` is missing)\n",
+							"        F.col(\"c.Opened_Datetime\"),\n",
+							"        F.col(\"c.Closed_Datetime\"),\n",
+							"        F.to_date(F.col(\"c.Opened_Datetime\")).alias(\"Opened_Date\"),\n",
+							"        F.to_date(F.col(\"c.Closed_Datetime\")).alias(\"Closed_Date\"),\n",
+							"        F.coalesce(\n",
+							"            F.to_date(F.col(\"c.Opened_Datetime\")),\n",
+							"            F.to_date(F.col(\"c.Closed_Datetime\"))\n",
+							"        ).alias(\"Agent_Lookup_Date\"),\n",
+							"\n",
+							"        # Case handling duration in minutes & hours\n",
+							"        # Guarded against NULL or inverted timestamps (`Closed < Opened` -> NULL)\n",
+							"        F.when(\n",
+							"            F.col(\"c.Opened_Datetime\").isNotNull()\n",
+							"            & F.col(\"c.Closed_Datetime\").isNotNull()\n",
+							"            & (F.col(\"c.Closed_Datetime\") >= F.col(\"c.Opened_Datetime\")),\n",
+							"            F.round((F.unix_timestamp(\"c.Closed_Datetime\") - F.unix_timestamp(\"c.Opened_Datetime\")) / 60.0, 2)\n",
+							"        ).cast(\"double\").alias(\"Case_Duration_Minutes\"),\n",
+							"\n",
+							"        F.when(\n",
+							"            F.col(\"c.Opened_Datetime\").isNotNull()\n",
+							"            & F.col(\"c.Closed_Datetime\").isNotNull()\n",
+							"            & (F.col(\"c.Closed_Datetime\") >= F.col(\"c.Opened_Datetime\")),\n",
+							"            F.round((F.unix_timestamp(\"c.Closed_Datetime\") - F.unix_timestamp(\"c.Opened_Datetime\")) / 3600.0, 2)\n",
+							"        ).cast(\"double\").alias(\"Case_Duration_Hours\"),\n",
+							"\n",
+							"        # 1:1 Live-Chat enrichment columns (populated only when linked to `chat_log`)\n",
+							"        F.col(\"ch.Chat_ID\"),\n",
+							"        F.when(F.col(\"ch.Chat_ID\").isNotNull(), F.lit(1)).otherwise(F.lit(0)).cast(\"int\").alias(\"Has_Linked_Chat\"),\n",
+							"        F.col(\"ch.Waited_For\").cast(\"int\").alias(\"Chat_Wait_Seconds\"),\n",
+							"        F.when(\n",
+							"            F.col(\"ch.Start_Time\").isNotNull()\n",
+							"            & F.col(\"ch.Finish_Time\").isNotNull()\n",
+							"            & (F.col(\"ch.Finish_Time\") >= F.col(\"ch.Start_Time\")),\n",
+							"            (F.unix_timestamp(\"ch.Finish_Time\") - F.unix_timestamp(\"ch.Start_Time\")).cast(\"int\")\n",
+							"        ).alias(\"Chat_Duration_Seconds\"),\n",
+							"        F.col(\"ch.Rating\").cast(\"int\").alias(\"Chat_Rating\"),\n",
+							"\n",
+							"        # Lineage & CDF delete flag\n",
+							"        F.col(\"c.Last_Updated\"),\n",
+							"        F.col(\"c.Batch_ID\"),\n",
+							"        F.col(\"c._is_deleted\")\n",
+							"    )\n",
+							")\n",
+							"\n",
+							"df_staged.createOrReplaceTempView(\"Gold_Fact_Support_Case_Staged\")\n",
+							"print(f\"Staged incremental support cases ready for Dimension lookups: {df_staged.count()}\")"
+						],
+						"outputs": [],
+						"execution_count": 38
+					},
+					{
+						"cell_type": "code",
+						"source": [
+							"# Star-Schema Surrogate Key Lookups & Delta MERGE\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 5: STAR-SCHEMA SURROGATE KEY LOOKUPS & DELTA MERGE\n",
+							"# ==============================================================================\n",
+							"# Purpose:\n",
+							"#   Resolves all 7 foreign Surrogate Keys (`*_SK`) via LEFT JOINs against the\n",
+							"#   conformed Gold dimensions—including 2 role-playing joins to `Dim_Date` and\n",
+							"#   2 SCD Type 2 point-in-time range joins to `Dim_Agent` (`Handled_By` and\n",
+							"#   `Resolved_By`)—then atomically creates or upserts `gold/Fact_Support_Case`\n",
+							"#   on `Case_ID`.\n",
+							"# ==============================================================================\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 1: Load Conformed Gold Dimension Tables\n",
+							"# ------------------------------------------------------------------------------\n",
+							"dim_date     = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Date\")\n",
+							"dim_customer = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Customer\")\n",
+							"dim_queue    = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Queue\")\n",
+							"dim_channel  = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Channel\")\n",
+							"dim_agent    = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Agent\")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 2: Resolve Surrogate Keys (Role-Playing Dates & Dual SCD2 Point-in-Time)\n",
+							"# ------------------------------------------------------------------------------\n",
+							"df_fact_all = (\n",
+							"    spark.table(\"Gold_Fact_Support_Case_Staged\").alias(\"s\")\n",
+							"\n",
+							"    # 2a. Role-Playing Date Lookups (`Opened_Date_SK` & `Closed_Date_SK`):\n",
+							"    #     Open cases with NULL `Closed_Date` resolve cleanly to `-1` (`UNKNOWN`).\n",
+							"    .join(dim_date.alias(\"d_open\"),  F.col(\"s.Opened_Date\") == F.col(\"d_open.Full_Date\"),  \"left\")\n",
+							"    .join(dim_date.alias(\"d_close\"), F.col(\"s.Closed_Date\") == F.col(\"d_close.Full_Date\"), \"left\")\n",
+							"\n",
+							"    # 2b. SCD Type 1 Lookups (`Dim_Customer`, `Dim_Queue`, `Dim_Channel`):\n",
+							"    .join(dim_customer.alias(\"cust\"), F.col(\"s.Customer_ID\")   == F.col(\"cust.Customer_ID\"), \"left\")\n",
+							"    .join(dim_queue.alias(\"q\"),       F.col(\"s.Queue_ID\")      == F.col(\"q.Queue_ID\"),       \"left\")\n",
+							"    .join(dim_channel.alias(\"ch_d\"),  F.col(\"s.Channel_Clean\") == F.lower(F.trim(F.col(\"ch_d.Channel_Name\"))), \"left\")\n",
+							"\n",
+							"    # 2c. Dual SCD Type 2 Point-in-Time Lookups on `Dim_Agent`:\n",
+							"    #     Captures the exact historical team/supervisor version active on\n",
+							"    #     `Agent_Lookup_Date` for BOTH the agent who initially handled the\n",
+							"    #     case (`Handled_By_Agent_SK`) and the agent who closed/resolved it\n",
+							"    #     (`Resolved_By_Agent_SK`). Unresolved cases map to `-1` (`UNKNOWN`).\n",
+							"    .join(\n",
+							"        dim_agent.alias(\"a_hand\"),\n",
+							"        (F.col(\"s.Handled_By_Agent_ID\") == F.col(\"a_hand.Agent_ID\"))\n",
+							"        & (F.col(\"s.Agent_Lookup_Date\").between(\n",
+							"            F.col(\"a_hand.Effective_Start_Date\"),\n",
+							"            F.coalesce(F.col(\"a_hand.Effective_End_Date\"), F.lit(\"9999-12-31\").cast(\"date\"))\n",
+							"        )),\n",
+							"        \"left\"\n",
+							"    )\n",
+							"    .join(\n",
+							"        dim_agent.alias(\"a_res\"),\n",
+							"        (F.col(\"s.Resolved_By_Agent_ID\") == F.col(\"a_res.Agent_ID\"))\n",
+							"        & (F.col(\"s.Agent_Lookup_Date\").between(\n",
+							"            F.col(\"a_res.Effective_Start_Date\"),\n",
+							"            F.coalesce(F.col(\"a_res.Effective_End_Date\"), F.lit(\"9999-12-31\").cast(\"date\"))\n",
+							"        )),\n",
+							"        \"left\"\n",
+							"    )\n",
+							"\n",
+							"    # --------------------------------------------------------------------------\n",
+							"    # STEP 3: Project Final Star-Schema Fact Columns with `-1` (`UNKNOWN`) Fallback\n",
+							"    # --------------------------------------------------------------------------\n",
+							"    .select(\n",
+							"        # --- Degenerate Dimensions (Grain Key + Operational Cross-References) ---\n",
+							"        F.col(\"s.Case_ID\"),\n",
+							"        F.col(\"s.Order_ID\"),\n",
+							"        F.col(\"s.Chat_ID\"),\n",
+							"\n",
+							"        # --- Foreign Surrogate Keys (100% Referential Integrity via -1 Fallback) ---\n",
+							"        F.coalesce(F.col(\"d_open.Date_SK\"),   F.lit(-1)).cast(\"int\").alias(\"Opened_Date_SK\"),\n",
+							"        F.coalesce(F.col(\"d_close.Date_SK\"),  F.lit(-1)).cast(\"int\").alias(\"Closed_Date_SK\"),\n",
+							"        F.coalesce(F.col(\"cust.Customer_SK\"), F.lit(-1)).cast(\"int\").alias(\"Customer_SK\"),\n",
+							"        F.coalesce(F.col(\"q.Queue_SK\"),       F.lit(-1)).cast(\"int\").alias(\"Queue_SK\"),\n",
+							"        F.coalesce(F.col(\"ch_d.Channel_SK\"),  F.lit(-1)).cast(\"int\").alias(\"Channel_SK\"),\n",
+							"        F.coalesce(F.col(\"a_hand.Agent_SK\"),  F.lit(-1)).cast(\"int\").alias(\"Handled_By_Agent_SK\"),\n",
+							"        F.coalesce(F.col(\"a_res.Agent_SK\"),   F.lit(-1)).cast(\"int\").alias(\"Resolved_By_Agent_SK\"),\n",
+							"\n",
+							"        # --- Descriptive Attributes & Timestamps ---\n",
+							"        F.col(\"s.Case_Reason\"),\n",
+							"        F.col(\"s.Case_Status\"),\n",
+							"        F.col(\"s.Opened_Datetime\"),\n",
+							"        F.col(\"s.Closed_Datetime\"),\n",
+							"        F.col(\"s.Has_Linked_Chat\"),\n",
+							"\n",
+							"        # --- Additive & Semi-Additive Fact Measures ---\n",
+							"        F.col(\"s.Case_Duration_Minutes\"),\n",
+							"        F.col(\"s.Case_Duration_Hours\"),\n",
+							"        F.col(\"s.Chat_Wait_Seconds\"),\n",
+							"        F.col(\"s.Chat_Duration_Seconds\"),\n",
+							"        F.col(\"s.Chat_Rating\"),\n",
+							"\n",
+							"        # --- Source Lineage & Gold Layer Audit Metadata ---\n",
+							"        F.col(\"s.Last_Updated\"),\n",
+							"        F.col(\"s.Batch_ID\"),\n",
+							"        F.lit(run_id).alias(\"_run_id\"),\n",
+							"        F.current_timestamp().alias(\"_gold_updated_at\"),\n",
+							"        F.col(\"s._is_deleted\")\n",
+							"    )\n",
+							")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 4: Initial Table Creation (Run #1) vs. Idempotent Delta MERGE (Run #2+)\n",
+							"# ------------------------------------------------------------------------------\n",
+							"if not DeltaTable.isDeltaTable(spark, fact_path):\n",
+							"    # Run #1 (Initial Full Load):\n",
+							"    (\n",
+							"        df_fact_all\n",
+							"        .filter(~F.col(\"_is_deleted\"))\n",
+							"        .drop(\"_is_deleted\")\n",
+							"        .write.format(\"delta\")\n",
+							"        .mode(\"overwrite\")\n",
+							"        .save(fact_path)\n",
+							"    )\n",
+							"    print(f\"Initial load completed: Created {fact_path}\")\n",
+							"else:\n",
+							"    # Run #2+ (Incremental CDF Upsert on `Case_ID`):\n",
+							"    #   1. Matched + `_is_deleted = true`  -> DELETE retracted case from Gold\n",
+							"    #   2. Matched + `_is_deleted = false` -> UPDATE status, closed date, agent SKs,\n",
+							"    #                                         case duration & linked chat metrics\n",
+							"    #   3. Not Matched + `_is_deleted = false` -> INSERT new support case\n",
+							"    fact_cols  = [c for c in df_fact_all.columns if c != \"_is_deleted\"]\n",
+							"    update_map = {c: f\"src.{c}\" for c in fact_cols if c != \"Case_ID\"}\n",
+							"    insert_map = {c: f\"src.{c}\" for c in fact_cols}\n",
+							"\n",
+							"    delta_tgt = DeltaTable.forPath(spark, fact_path)\n",
+							"    (\n",
+							"        delta_tgt.alias(\"tgt\")\n",
+							"        .merge(\n",
+							"            df_fact_all.alias(\"src\"),\n",
+							"            \"tgt.Case_ID = src.Case_ID\"\n",
+							"        )\n",
+							"        .whenMatchedDelete(condition=\"src._is_deleted = true\")\n",
+							"        .whenMatchedUpdate(condition=\"src._is_deleted = false\", set=update_map)\n",
+							"        .whenNotMatchedInsert(condition=\"src._is_deleted = false\", values=insert_map)\n",
+							"        .execute()\n",
+							"    )\n",
+							"    print(f\"Incremental MERGE completed on {fact_path}\")"
+						],
+						"outputs": [],
+						"execution_count": 39
+					},
+					{
+						"cell_type": "code",
+						"source": [
+							"# Register Synapse Metastore Table & Commit Gold Watermarks\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 6: REGISTER SYNAPSE METASTORE TABLE & COMMIT SILVER WATERMARKS\n",
+							"# ==============================================================================\n",
+							"# Purpose:\n",
+							"#   Executed strictly AFTER Cell 5's Delta write/MERGE succeeds:\n",
+							"#     1. Registers `gold.Fact_Support_Case` in the Synapse `gold` Lake Database\n",
+							"#        for Serverless SQL and Power BI access.\n",
+							"#     2. Calls `_advance_gold_watermarks()` from `gold_utils` to commit the\n",
+							"#        latest processed Delta versions for BOTH `after_sales_case_log` and\n",
+							"#        `chat_log` into `/control/gold_watermark`.\n",
+							"# ==============================================================================\n",
+							"spark.sql(\"CREATE DATABASE IF NOT EXISTS gold\")\n",
+							"spark.sql(f\"\"\"\n",
+							"    CREATE TABLE IF NOT EXISTS gold.Fact_Support_Case\n",
+							"    USING DELTA\n",
+							"    LOCATION '{fact_path}'\n",
+							"\"\"\")\n",
+							"\n",
+							"_advance_gold_watermarks(\n",
+							"    watermark_path=watermark_path,\n",
+							"    gold_table=\"Fact_Support_Case\",\n",
+							"    source_versions=source_versions\n",
+							")\n",
+							"\n",
+							"print(\"Registered gold.Fact_Support_Case and committed Silver watermarks.\")"
+						],
+						"outputs": [],
+						"execution_count": 40
+					},
+					{
+						"cell_type": "code",
+						"source": [
+							"# Post-Write Data Quality & Integrity Audit (V1–V6)\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 7: POST-WRITE DATA QUALITY & REFERENTIAL INTEGRITY AUDIT (V1 - V6)\n",
+							"# ==============================================================================\n",
+							"# Automated verification suite confirming:\n",
+							"#   V1: Completeness      -> Gold row count matches Silver `after_sales_case_log`.\n",
+							"#   V2: Grain Uniqueness  -> Zero duplicate `Case_ID` rows exist.\n",
+							"#   V3: Non-Null FKs      -> All 7 Surrogate Key columns are strictly non-null.\n",
+							"#   V4: Orphan Audit      -> Counts rows mapped to `-1` (`UNKNOWN`) across all 7\n",
+							"#                            Surrogate Keys (e.g. open cases have `Closed_Date_SK = -1`\n",
+							"#                            and `Resolved_By_Agent_SK = -1`).\n",
+							"#   V5: Domain Validity   -> Case and chat durations contain zero negative values.\n",
+							"#   V6: Visual Inspection -> Displays 5 sample rows for quick sanity verification.\n",
+							"# ==============================================================================\n",
+							"df_gold      = spark.read.format(\"delta\").load(fact_path)\n",
+							"silver_count = spark.read.format(\"delta\").load(f\"{silver_base}/after_sales_case_log\").count()\n",
+							"gold_count   = df_gold.count()\n",
+							"\n",
+							"# V1: Silver-to-Gold Row Parity (Diff expected = 0)\n",
+							"print(f\"V1 - Row Count Check: Silver={silver_count}, Gold={gold_count}, Diff={gold_count - silver_count}\")\n",
+							"\n",
+							"# V2: Grain Key Uniqueness (Expected = 0)\n",
+							"dup_count = df_gold.groupBy(\"Case_ID\").count().filter(\"count > 1\").count()\n",
+							"print(f\"V2 - Duplicate Case_IDs (must be 0): {dup_count}\")\n",
+							"\n",
+							"# V3: Surrogate Key Non-Null Guarantee (All 7 columns expected = 0)\n",
+							"sk_cols = [\n",
+							"    \"Opened_Date_SK\", \"Closed_Date_SK\", \"Customer_SK\",\n",
+							"    \"Queue_SK\", \"Channel_SK\", \"Handled_By_Agent_SK\", \"Resolved_By_Agent_SK\"\n",
+							"]\n",
+							"null_sks = {c: df_gold.filter(F.col(c).isNull()).count() for c in sk_cols}\n",
+							"print(f\"V3 - NULL Surrogate Keys (must all be 0): {null_sks}\")\n",
+							"\n",
+							"# V4: `-1` Unknown Member Fallback Audit (`Closed_Date_SK` & `Resolved_By_Agent_SK` > 0 for open cases)\n",
+							"unknown_sks = {c: df_gold.filter(F.col(c) == -1).count() for c in sk_cols}\n",
+							"print(f\"V4 - Unknown (-1) Mapping Audit: {unknown_sks}\")\n",
+							"\n",
+							"# V5: Negative Duration Guardrail (Expected = 0)\n",
+							"neg_durations = df_gold.filter(\n",
+							"    (F.col(\"Case_Duration_Minutes\") < 0) | (F.col(\"Chat_Duration_Seconds\") < 0)\n",
+							").count()\n",
+							"print(f\"V5 - Negative Durations (must be 0): {neg_durations}\")\n",
+							"\n",
+							"# V6: Sample Output Preview\n",
+							"print(\"V6 - Sample Gold Fact Rows:\")\n",
+							"df_gold.show(5, truncate=False)"
+						],
+						"outputs": [],
+						"execution_count": 41
+					}
+				]
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/NB_Gold_Fact_Support_Case_Archived')]",
+			"type": "Microsoft.Synapse/workspaces/notebooks",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"folder": {
+					"name": "Archive/gold_archive"
+				},
+				"nbformat": 4,
+				"nbformat_minor": 2,
+				"bigDataPool": {
+					"referenceName": "sparkpool01",
+					"type": "BigDataPoolReference"
+				},
+				"sessionProperties": {
+					"driverMemory": "28g",
+					"driverCores": 4,
+					"executorMemory": "28g",
+					"executorCores": 4,
+					"numExecutors": 2,
+					"runAsWorkspaceSystemIdentity": false,
+					"conf": {
+						"spark.dynamicAllocation.enabled": "false",
+						"spark.dynamicAllocation.minExecutors": "2",
+						"spark.dynamicAllocation.maxExecutors": "2",
+						"spark.autotune.trackingId": "e3536290-0c12-4c72-8c4a-3285e5348bfa"
+					}
+				},
+				"metadata": {
+					"saveOutput": true,
+					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "python"
+					},
+					"language_info": {
+						"name": "python"
+					},
+					"a365ComputeOptions": {
+						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"name": "sparkpool01",
+						"type": "Spark",
+						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"auth": {
+							"type": "AAD",
+							"authResource": "https://dev.azuresynapse.net"
+						},
+						"sparkVersion": "3.5",
+						"nodeCount": 3,
+						"cores": 4,
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -9887,194 +10510,20 @@
 					"executorMemory": "28g",
 					"executorCores": 4,
 					"numExecutors": 2,
-					"runAsWorkspaceSystemIdentity": false,
 					"conf": {
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "c560e4d0-9413-4e5e-80b0-5d4189eaf7b6"
+						"spark.autotune.trackingId": "99495f47-6c01-4d11-aca7-cdc6a443f202"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1",
-						"state": {
-							"4d4204ef-15c4-40ee-ba46-a5999a99e481": {
-								"type": "Synapse.DataFrame",
-								"sync_state": {
-									"table": {
-										"rows": [
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											}
-										],
-										"schema": [
-											{
-												"key": "0",
-												"name": "0",
-												"type": "string"
-											}
-										],
-										"truncated": false
-									},
-									"isSummary": false,
-									"language": "python",
-									"wranglerEntryContext": null
-								},
-								"persist_state": {
-									"view": {
-										"type": "details",
-										"chartOptions": {
-											"chartType": "bar",
-											"aggregationType": "count",
-											"categoryFieldKeys": [
-												"0"
-											],
-											"seriesFieldKeys": [
-												"0"
-											],
-											"isStacked": false
-										}
-									}
-								}
-							},
-							"b69600d7-7476-4fb9-8b12-05ca325aa3cd": {
-								"type": "Synapse.DataFrame",
-								"sync_state": {
-									"table": {
-										"rows": [
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											},
-											{
-												"0": {
-													"_FileInfo__j_file_info": null
-												}
-											}
-										],
-										"schema": [
-											{
-												"key": "0",
-												"name": "0",
-												"type": "string"
-											}
-										],
-										"truncated": false
-									},
-									"isSummary": false,
-									"language": "python",
-									"wranglerEntryContext": null
-								},
-								"persist_state": {
-									"view": {
-										"type": "details",
-										"chartOptions": {
-											"chartType": "bar",
-											"aggregationType": "count",
-											"categoryFieldKeys": [
-												"0"
-											],
-											"seriesFieldKeys": [
-												"0"
-											],
-											"isStacked": false
-										}
-									}
-								}
-							}
-						}
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
@@ -10085,14 +10534,599 @@
 						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
 						"memory": 28,
-						"extraHeader": null
+						"automaticScaleJobs": false
+					},
+					"sessionKeepAliveTimeout": 30
+				},
+				"cells": [
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"%run Utils/NB_Gold_Utils"
+						],
+						"outputs": [],
+						"execution_count": 1
+					},
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"from datetime import datetime, timezone\n",
+							"from delta.tables import DeltaTable\n",
+							"from pyspark.sql import Window, functions as F"
+						],
+						"outputs": [],
+						"execution_count": 2
+					},
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"#Pipeline Parameters, ADLS Paths & Spark Performance Guardrails\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 2: PIPELINE PARAMETERS, ADLS GEN2 PATHS & SPARK OPTIMIZER CONFIG\n",
+							"# ==============================================================================\n",
+							"# Default runtime parameters:\n",
+							"#   - When run manually in Synapse Studio, `run_id` defaults to a UTC timestamp\n",
+							"#     (`manual_YYYYMMDD_HHMMSS`).\n",
+							"#   - When triggered by an Azure Synapse / Data Factory pipeline, the pipeline\n",
+							"#     overrides these parameters automatically with its active pipeline run ID.\n",
+							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
+							"storage_account = \"dataengteam\"\n",
+							"container = \"workspace\"\n",
+							"base_folder = \"CloudRetailDataLake\"\n",
+							"\n",
+							"# Business Rule Toggle:\n",
+							"#   True  -> Retain orphan line items whose Order_ID is missing in order_transactions\n",
+							"#            (header surrogate keys map to -1 Unknown; preserves 100% line revenue).\n",
+							"#   False -> Drop line items without a matching order header.\n",
+							"KEEP_ORPHAN_LINES = True\n",
+							"\n",
+							"# Standardized Medallion ADLS Gen2 ABFSS paths\n",
+							"lake_base      = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
+							"silver_base    = f\"{lake_base}/silver\"\n",
+							"gold_base      = f\"{lake_base}/gold\"\n",
+							"fact_path      = f\"{gold_base}/Fact_Sales\"\n",
+							"dq_path        = f\"{gold_base}/_dq/fact_sales_issues\"\n",
+							"watermark_path = f\"{lake_base}/control/gold_watermark\"\n",
+							"\n",
+							"# Spark Catalyst Optimizer Guardrail & Session Settings:\n",
+							"#   - Disable `constraintPropagation` to prevent Java Heap OOM on `sparkpool01`\n",
+							"#     during multi-join Delta MERGE plans.\n",
+							"#   - Enforce UTC timezone alignment with Silver timestamps.\n",
+							"spark.conf.set(\"spark.sql.constraintPropagation.enabled\", \"false\")\n",
+							"spark.conf.set(\"spark.sql.session.timeZone\", \"UTC\")\n",
+							"\n",
+							"print(f\"Starting NB_Gold_Fact_Sales | run_id={run_id} | Target={fact_path}\")"
+						],
+						"outputs": [],
+						"execution_count": 3
+					},
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"# Incremental Read from Silver CDF (order_items_data & order_transactions\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 3: MULTI-SOURCE INCREMENTAL CHANGE DATA FEED (CDF) EXTRACTION\n",
+							"# ==============================================================================\n",
+							"# Purpose:\n",
+							"#   Tracks latest inspected Delta versions across both driving Silver sources:\n",
+							"#     1. `order_items_data`   -> Primary grain source (`Order_ID`, `Line_No`)\n",
+							"#                                carrying product, quantity, and unit price.\n",
+							"#     2. `order_transactions` -> Header enrichment source carrying `Order_Datetime`,\n",
+							"#                                `Customer_ID`, `Store_ID`, and `Currency`.\n",
+							"#\n",
+							"# Multi-Source Design Rule (`exit_if_empty=False`):\n",
+							"#   Because an update in EITHER table can modify `Fact_Sales` (e.g., an order\n",
+							"#   header's `Customer_ID` or `Store_ID` is corrected in `order_transactions`),\n",
+							"#   neither individual `read_silver_cdf()` call exits early on its own. Instead,\n",
+							"#   we exit cleanly only when BOTH incremental views are empty.\n",
+							"# ==============================================================================\n",
+							"source_versions = {}\n",
+							"\n",
+							"# 1. Read incremental commits from primary source: `silver/order_items_data`\n",
+							"v_items = read_silver_cdf(\n",
+							"    silver_table=\"order_items_data\",\n",
+							"    gold_table=\"Fact_Sales\",\n",
+							"    temp_view=\"Inc_Order_Items\",\n",
+							"    storage_account=storage_account,\n",
+							"    container=container,\n",
+							"    base_folder=base_folder,\n",
+							"    exit_if_empty=False\n",
+							")\n",
+							"if v_items is not None:\n",
+							"    source_versions[\"order_items_data\"] = v_items\n",
+							"\n",
+							"# 2. Read incremental commits from header source: `silver/order_transactions`\n",
+							"v_orders = read_silver_cdf(\n",
+							"    silver_table=\"order_transactions\",\n",
+							"    gold_table=\"Fact_Sales\",\n",
+							"    temp_view=\"Inc_Order_Headers\",\n",
+							"    storage_account=storage_account,\n",
+							"    container=container,\n",
+							"    base_folder=base_folder,\n",
+							"    exit_if_empty=False\n",
+							")\n",
+							"if v_orders is not None:\n",
+							"    source_versions[\"order_transactions\"] = v_orders\n",
+							"\n",
+							"# 3. Combined Early-Exit Guard:\n",
+							"#    If BOTH incremental views have zero rows, nothing changed since the last\n",
+							"#    run—exit cleanly without wasting Spark compute.\n",
+							"items_inc_cnt  = spark.table(\"Inc_Order_Items\").count()\n",
+							"orders_inc_cnt = spark.table(\"Inc_Order_Headers\").count()\n",
+							"\n",
+							"print(f\"Captured Silver versions: {source_versions}\")\n",
+							"print(f\"Incremental rows -> order_items_data: {items_inc_cnt} | order_transactions: {orders_inc_cnt}\")\n",
+							"\n",
+							"if items_inc_cnt == 0 and orders_inc_cnt == 0:\n",
+							"    print(\"No incremental changes in either Silver source. Exiting cleanly.\")\n",
+							"    mssparkutils.notebook.exit(\"NO_NEW_DATA\")"
+						],
+						"outputs": [],
+						"execution_count": 4
+					},
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"# Schema Guard, Grain Deduplication, Header Enrichment & DQ Audit\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 4: SCHEMA GUARD, GRAIN DEDUPLICATION, HEADER ENRICHMENT & DQ AUDIT\n",
+							"# ==============================================================================\n",
+							"# Grain Definition of `gold.Fact_Sales`:\n",
+							"#   One row per `(Order_ID, Line_No)` — capturing line-item product sales,\n",
+							"#   quantity, unit price at time of sale, and extended `Line_Sales_Amount`\n",
+							"#   enriched with order-header date, customer, and store context.\n",
+							"# ==============================================================================\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 1: Required Schema Guard (Fail-Fast Contract Check)\n",
+							"# ------------------------------------------------------------------------------\n",
+							"df_items_inc  = spark.table(\"Inc_Order_Items\")\n",
+							"df_orders_inc = spark.table(\"Inc_Order_Headers\")\n",
+							"\n",
+							"required_cols = {\n",
+							"    \"order_items_data\":   {\"Order_ID\", \"Line_No\", \"Product_ID\", \"Quantity\", \"Unit_Price\"},\n",
+							"    \"order_transactions\": {\"Order_ID\", \"Customer_ID\", \"Store_ID\", \"Order_Datetime\", \"Currency\"}\n",
+							"}\n",
+							"for tbl_name, df_chk in [(\"order_items_data\", df_items_inc), (\"order_transactions\", df_orders_inc)]:\n",
+							"    missing = required_cols[tbl_name] - set(df_chk.columns)\n",
+							"    assert not missing, f\"{tbl_name} is missing required columns: {missing}\"\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 2: Combine Direct Item CDF + Header-Driven Line Updates\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# If an order header changed in `Inc_Order_Headers` (e.g. `Customer_ID` or\n",
+							"# `Store_ID` updated), re-pull its current active lines from Silver\n",
+							"# `order_items_data` so their surrogate keys stay synchronized in Gold.\n",
+							"df_changed_header_ids = (\n",
+							"    df_orders_inc\n",
+							"    .filter(F.col(\"Order_ID\").isNotNull() & (F.trim(F.col(\"Order_ID\")) != \"\"))\n",
+							"    .select(\"Order_ID\")\n",
+							"    .distinct()\n",
+							")\n",
+							"\n",
+							"df_items_direct = df_items_inc.filter(\n",
+							"    F.col(\"Order_ID\").isNotNull() & (F.trim(F.col(\"Order_ID\")) != \"\") & F.col(\"Line_No\").isNotNull()\n",
+							")\n",
+							"\n",
+							"if df_changed_header_ids.count() > 0:\n",
+							"    df_items_from_headers = (\n",
+							"        spark.read.format(\"delta\").load(f\"{silver_base}/order_items_data\").alias(\"all_i\")\n",
+							"        .join(df_changed_header_ids.alias(\"h\"), F.col(\"all_i.Order_ID\") == F.col(\"h.Order_ID\"), \"inner\")\n",
+							"        .select(\"all_i.*\")\n",
+							"        .withColumn(\"_commit_version\", F.lit(-1).cast(\"long\"))\n",
+							"        .withColumn(\"_is_deleted\", F.lit(False))\n",
+							"    )\n",
+							"    df_items_combined = df_items_direct.unionByName(df_items_from_headers, allowMissingColumns=True)\n",
+							"else:\n",
+							"    df_items_combined = df_items_direct\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 3: Deterministic Within-Batch Deduplication on Grain `(Order_ID, Line_No)`\n",
+							"# ------------------------------------------------------------------------------\n",
+							"w_line = (\n",
+							"    Window.partitionBy(\"Order_ID\", \"Line_No\")\n",
+							"    .orderBy(F.col(\"_commit_version\").desc_nulls_last())\n",
+							")\n",
+							"\n",
+							"df_items_dedup = (\n",
+							"    df_items_combined\n",
+							"    .withColumn(\"_rn\", F.row_number().over(w_line))\n",
+							"    .filter(F.col(\"_rn\") == 1)\n",
+							"    .drop(\"_rn\")\n",
+							")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 4: Load Current Silver Order Headers & Enrich Lines\n",
+							"# ------------------------------------------------------------------------------\n",
+							"df_orders_curr = spark.read.format(\"delta\").load(f\"{silver_base}/order_transactions\")\n",
+							"\n",
+							"# Assert USD currency contract on active orders\n",
+							"non_usd_cnt = df_orders_curr.filter(F.col(\"Currency\") != \"USD\").count()\n",
+							"assert non_usd_cnt == 0, f\"Found {non_usd_cnt} non-USD orders: currency conversion rule required.\"\n",
+							"\n",
+							"df_header_lkp = (\n",
+							"    df_orders_curr\n",
+							"    .select(\n",
+							"        F.col(\"Order_ID\"),\n",
+							"        F.col(\"Order_Datetime\"),\n",
+							"        F.to_date(F.col(\"Order_Datetime\")).alias(\"Order_Date\"),\n",
+							"        F.col(\"Customer_ID\"),\n",
+							"        F.col(\"Store_ID\"),\n",
+							"        F.lit(1).alias(\"_has_header\")\n",
+							"    )\n",
+							")\n",
+							"\n",
+							"join_mode = \"left\" if KEEP_ORPHAN_LINES else \"inner\"\n",
+							"\n",
+							"df_staged = (\n",
+							"    df_items_dedup.alias(\"i\")\n",
+							"    .join(df_header_lkp.alias(\"o\"), F.col(\"i.Order_ID\") == F.col(\"o.Order_ID\"), join_mode)\n",
+							"    .select(\n",
+							"        F.col(\"i.Order_ID\"),\n",
+							"        F.col(\"i.Line_No\").cast(\"int\").alias(\"Line_No\"),\n",
+							"        F.col(\"i.Product_ID\"),\n",
+							"        F.col(\"o.Customer_ID\"),\n",
+							"        F.col(\"o.Store_ID\"),\n",
+							"        F.col(\"o.Order_Date\"),\n",
+							"        F.col(\"o._has_header\"),\n",
+							"        F.col(\"i.Quantity\").cast(\"int\").alias(\"Quantity\"),\n",
+							"        F.col(\"i.Unit_Price\").cast(\"decimal(10,2)\").alias(\"Unit_Price\"),\n",
+							"        (F.col(\"i.Quantity\") * F.col(\"i.Unit_Price\")).cast(\"decimal(12,2)\").alias(\"Line_Sales_Amount\"),\n",
+							"        F.col(\"i._is_deleted\")\n",
+							"    )\n",
+							")\n",
+							"\n",
+							"df_staged.createOrReplaceTempView(\"Gold_Fact_Sales_Staged\")\n",
+							"print(f\"Staged incremental sales lines: {df_staged.count()}\")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 5: Incremental Line-Item Data Quality Audit (`_dq/fact_sales_issues`)\n",
+							"# ------------------------------------------------------------------------------\n",
+							"df_active_lines = df_staged.filter(~F.col(\"_is_deleted\"))\n",
+							"\n",
+							"if df_active_lines.count() > 0:\n",
+							"    dq_rules = {\n",
+							"        \"ORPHAN_LINE_NO_HEADER\": \"_has_header IS NULL\",\n",
+							"        \"NULL_UNIT_PRICE\":       \"Unit_Price IS NULL\",\n",
+							"        \"BAD_QUANTITY\":          \"Quantity IS NULL OR Quantity <= 0\",\n",
+							"        \"BAD_UNIT_PRICE\":        \"Unit_Price <= 0\",\n",
+							"    }\n",
+							"\n",
+							"    issues = None\n",
+							"    for rule_name, condition in dq_rules.items():\n",
+							"        part = (\n",
+							"            df_active_lines.filter(condition)\n",
+							"            .select(\n",
+							"                F.col(\"Order_ID\"),\n",
+							"                F.col(\"Line_No\"),\n",
+							"                F.lit(rule_name).alias(\"Issue\"),\n",
+							"                F.lit(run_id).alias(\"_run_id\"),\n",
+							"                F.current_timestamp().alias(\"_checked_at\")\n",
+							"            )\n",
+							"        )\n",
+							"        issues = part if issues is None else issues.unionByName(part)\n",
+							"\n",
+							"    # Refresh DQ rows for the currently processed `(Order_ID, Line_No)` batch cleanly\n",
+							"    if not DeltaTable.isDeltaTable(spark, dq_path):\n",
+							"        issues.write.format(\"delta\").mode(\"overwrite\").save(dq_path)\n",
+							"    else:\n",
+							"        dq_tbl = DeltaTable.forPath(spark, dq_path)\n",
+							"        dq_tbl.alias(\"tgt\").merge(\n",
+							"            df_active_lines.select(\"Order_ID\", \"Line_No\").distinct().alias(\"batch\"),\n",
+							"            \"tgt.Order_ID = batch.Order_ID AND tgt.Line_No = batch.Line_No\"\n",
+							"        ).whenMatchedDelete().execute()\n",
+							"        issues.write.format(\"delta\").mode(\"append\").save(dq_path)\n",
+							"\n",
+							"    print(\"Incremental DQ Issue Summary (current batch):\")\n",
+							"    issues.groupBy(\"Issue\").count().orderBy(\"Issue\").show(truncate=False)"
+						],
+						"outputs": [],
+						"execution_count": 5
+					},
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"# Star-Schema Surrogate Key Lookups & Delta MERGE\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 5: STAR-SCHEMA SURROGATE KEY LOOKUPS & DELTA MERGE\n",
+							"# ==============================================================================\n",
+							"# Purpose:\n",
+							"#   Resolves all 4 foreign Surrogate Keys (`Order_Date_SK`, `Customer_SK`,\n",
+							"#   `Product_SK`, `Store_SK`) via LEFT JOINs against the conformed Gold\n",
+							"#   dimensions (`Dim_Date`, `Dim_Customer`, `Dim_Product`, `Dim_Store`), then\n",
+							"#   atomically creates or upserts `gold/Fact_Sales` on `(Order_ID, Line_No)`.\n",
+							"# ==============================================================================\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 1: Load Conformed Gold Dimension Tables\n",
+							"# ------------------------------------------------------------------------------\n",
+							"dim_date     = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Date\")\n",
+							"dim_customer = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Customer\")\n",
+							"dim_product  = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Product\")\n",
+							"dim_store    = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Store\")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 2: Resolve Surrogate Keys via Left Joins (With `-1` Unknown Fallback)\n",
+							"# ------------------------------------------------------------------------------\n",
+							"df_fact_all = (\n",
+							"    spark.table(\"Gold_Fact_Sales_Staged\").alias(\"s\")\n",
+							"\n",
+							"    # 2a. Order Date Lookup against `gold.Dim_Date`:\n",
+							"    .join(dim_date.alias(\"d_ord\"), F.col(\"s.Order_Date\") == F.col(\"d_ord.Full_Date\"), \"left\")\n",
+							"\n",
+							"    # 2b. SCD Type 1 Dimension Lookups (`Dim_Customer`, `Dim_Product`, `Dim_Store`):\n",
+							"    #     Trims business keys so blank/NULL IDs map cleanly to `-1` (`UNKNOWN`)\n",
+							"    #     without dropping any line-item sales revenue.\n",
+							"    .join(dim_customer.alias(\"cust\"), F.trim(F.col(\"s.Customer_ID\")) == F.col(\"cust.Customer_ID\"), \"left\")\n",
+							"    .join(dim_product.alias(\"prod\"),  F.trim(F.col(\"s.Product_ID\"))  == F.col(\"prod.Product_ID\"),  \"left\")\n",
+							"    .join(dim_store.alias(\"st\"),      F.trim(F.col(\"s.Store_ID\"))    == F.col(\"st.Store_ID\"),      \"left\")\n",
+							"\n",
+							"    # --------------------------------------------------------------------------\n",
+							"    # STEP 3: Project Final Star-Schema Fact Columns with `-1` (`UNKNOWN`) Fallback\n",
+							"    # --------------------------------------------------------------------------\n",
+							"    .select(\n",
+							"        # --- Degenerate Dimensions (Composite Grain Key) ---\n",
+							"        F.col(\"s.Order_ID\"),\n",
+							"        F.col(\"s.Line_No\"),\n",
+							"\n",
+							"        # --- Foreign Surrogate Keys (100% Referential Integrity via -1 Fallback) ---\n",
+							"        F.coalesce(F.col(\"d_ord.Date_SK\"),    F.lit(-1)).cast(\"int\").alias(\"Order_Date_SK\"),\n",
+							"        F.coalesce(F.col(\"cust.Customer_SK\"), F.lit(-1)).cast(\"int\").alias(\"Customer_SK\"),\n",
+							"        F.coalesce(F.col(\"prod.Product_SK\"),  F.lit(-1)).cast(\"int\").alias(\"Product_SK\"),\n",
+							"        F.coalesce(F.col(\"st.Store_SK\"),      F.lit(-1)).cast(\"int\").alias(\"Store_SK\"),\n",
+							"\n",
+							"        # --- Additive & Price Measures ---\n",
+							"        F.col(\"s.Quantity\"),\n",
+							"        F.col(\"s.Unit_Price\"),\n",
+							"        F.col(\"s.Line_Sales_Amount\"),\n",
+							"\n",
+							"        # --- Gold Layer Audit Metadata & CDF Delete Flag ---\n",
+							"        F.lit(run_id).alias(\"_run_id\"),\n",
+							"        F.current_timestamp().alias(\"_gold_updated_at\"),\n",
+							"        F.col(\"s._is_deleted\")\n",
+							"    )\n",
+							")\n",
+							"\n",
+							"# ------------------------------------------------------------------------------\n",
+							"# STEP 4: Initial Table Creation (Run #1) vs. Idempotent Delta MERGE (Run #2+)\n",
+							"# ------------------------------------------------------------------------------\n",
+							"if not DeltaTable.isDeltaTable(spark, fact_path):\n",
+							"    # Run #1 (Initial Full Load):\n",
+							"    (\n",
+							"        df_fact_all\n",
+							"        .filter(~F.col(\"_is_deleted\"))\n",
+							"        .drop(\"_is_deleted\")\n",
+							"        .write.format(\"delta\")\n",
+							"        .mode(\"overwrite\")\n",
+							"        .save(fact_path)\n",
+							"    )\n",
+							"    print(f\"Initial load completed: Created {fact_path}\")\n",
+							"else:\n",
+							"    # Run #2+ (Incremental CDF Upsert on `(Order_ID, Line_No)`):\n",
+							"    #   1. Matched + `_is_deleted = true`  -> DELETE retracted line from Gold\n",
+							"    #   2. Matched + `_is_deleted = false` -> UPDATE quantity, price, extended\n",
+							"    #                                         sales amount & SKs in place\n",
+							"    #   3. Not Matched + `_is_deleted = false` -> INSERT new order line\n",
+							"    fact_cols  = [c for c in df_fact_all.columns if c != \"_is_deleted\"]\n",
+							"    update_map = {c: f\"src.{c}\" for c in fact_cols if c not in (\"Order_ID\", \"Line_No\")}\n",
+							"    insert_map = {c: f\"src.{c}\" for c in fact_cols}\n",
+							"\n",
+							"    delta_tgt = DeltaTable.forPath(spark, fact_path)\n",
+							"    (\n",
+							"        delta_tgt.alias(\"tgt\")\n",
+							"        .merge(\n",
+							"            df_fact_all.alias(\"src\"),\n",
+							"            \"tgt.Order_ID = src.Order_ID AND tgt.Line_No = src.Line_No\"\n",
+							"        )\n",
+							"        .whenMatchedDelete(condition=\"src._is_deleted = true\")\n",
+							"        .whenMatchedUpdate(condition=\"src._is_deleted = false\", set=update_map)\n",
+							"        .whenNotMatchedInsert(condition=\"src._is_deleted = false\", values=insert_map)\n",
+							"        .execute()\n",
+							"    )\n",
+							"    print(f\"Incremental MERGE completed on {fact_path}\")"
+						],
+						"outputs": [],
+						"execution_count": 6
+					},
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"# Register Synapse Metastore Table & Commit Gold Watermarks\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 6: REGISTER SYNAPSE METASTORE TABLE & COMMIT SILVER WATERMARKS\n",
+							"# ==============================================================================\n",
+							"# Purpose:\n",
+							"#   Executed strictly AFTER Cell 5's Delta write/MERGE succeeds:\n",
+							"#     1. Registers `gold.Fact_Sales` in the Synapse `gold` Lake Database for\n",
+							"#        Serverless SQL and Power BI access.\n",
+							"#     2. Calls `_advance_gold_watermarks()` from `gold_utils` to commit the\n",
+							"#        latest processed Delta versions for BOTH `order_items_data` and\n",
+							"#        `order_transactions` into `/control/gold_watermark`.\n",
+							"# ==============================================================================\n",
+							"spark.sql(\"CREATE DATABASE IF NOT EXISTS gold\")\n",
+							"spark.sql(f\"\"\"\n",
+							"    CREATE TABLE IF NOT EXISTS gold.Fact_Sales\n",
+							"    USING DELTA\n",
+							"    LOCATION '{fact_path}'\n",
+							"\"\"\")\n",
+							"\n",
+							"_advance_gold_watermarks(\n",
+							"    watermark_path=watermark_path,\n",
+							"    gold_table=\"Fact_Sales\",\n",
+							"    source_versions=source_versions\n",
+							")\n",
+							"\n",
+							"print(\"Registered gold.Fact_Sales and committed Silver watermarks.\")"
+						],
+						"outputs": [],
+						"execution_count": 7
+					},
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"# Post-Write Data Quality, Financial Tie-Out & Integrity Audit (V1–V7)\n",
+							"\n",
+							"# ==============================================================================\n",
+							"# CELL 7: POST-WRITE FINANCIAL RECONCILIATION & REFERENTIAL INTEGRITY AUDIT\n",
+							"# ==============================================================================\n",
+							"# Automated verification suite confirming:\n",
+							"#   V1: Completeness      -> Gold row count matches Silver `order_items_data`\n",
+							"#                            (when `KEEP_ORPHAN_LINES = True`).\n",
+							"#   V2: Grain Uniqueness  -> Zero duplicate `(Order_ID, Line_No)` rows exist.\n",
+							"#   V3: Financial Tie-Out -> Total `Quantity` and `Line_Sales_Amount` match\n",
+							"#                            Silver `order_items_data` down to the exact cent.\n",
+							"#   V4: Non-Null FKs      -> All 4 Surrogate Key columns are strictly non-null.\n",
+							"#   V5: Orphan Audit      -> Counts rows mapped to `-1` (`UNKNOWN`) across all 4\n",
+							"#                            foreign keys and verifies all non-(-1) keys exist in\n",
+							"#                            `Dim_Date`, `Dim_Customer`, `Dim_Product`, `Dim_Store`.\n",
+							"#   V6: Date Range Check  -> Every active `Order_Date_SK` lies within\n",
+							"#                            2024-01-01..2026-11-30.\n",
+							"#   V7: Business Summary  -> Displays total lines, orders, units, sales, and\n",
+							"#                            sales by Product Category.\n",
+							"# ==============================================================================\n",
+							"df_gold   = spark.read.format(\"delta\").load(fact_path)\n",
+							"df_silver = spark.read.format(\"delta\").load(f\"{silver_base}/order_items_data\")\n",
+							"\n",
+							"# V1: Silver-to-Gold Row Parity (Diff expected = 0 when KEEP_ORPHAN_LINES = True)\n",
+							"silver_count = df_silver.count()\n",
+							"gold_count   = df_gold.count()\n",
+							"print(f\"V1 - Row Count Check: Silver={silver_count}, Gold={gold_count}, Diff={gold_count - silver_count}\")\n",
+							"\n",
+							"# V2: Composite Grain Uniqueness (Expected = 0)\n",
+							"dup_count = df_gold.groupBy(\"Order_ID\", \"Line_No\").count().filter(\"count > 1\").count()\n",
+							"print(f\"V2 - Duplicate (Order_ID, Line_No) (must be 0): {dup_count}\")\n",
+							"\n",
+							"# V3: Exact Quantity & Extended Line Sales Tie-Out (Silver vs. Gold)\n",
+							"s_qty = df_silver.agg(F.sum(F.col(\"Quantity\").cast(\"long\"))).first()[0]\n",
+							"g_qty = df_gold.agg(F.sum(F.col(\"Quantity\").cast(\"long\"))).first()[0]\n",
+							"\n",
+							"s_amt = df_silver.agg(F.sum((F.col(\"Quantity\") * F.col(\"Unit_Price\")).cast(\"decimal(18,2)\"))).first()[0]\n",
+							"g_amt = df_gold.agg(F.sum(F.col(\"Line_Sales_Amount\").cast(\"decimal(18,2)\"))).first()[0]\n",
+							"\n",
+							"print(f\"V3 - Quantity Tie-Out:          Silver={s_qty} | Gold={g_qty} | Match={s_qty == g_qty}\")\n",
+							"print(f\"V3 - Line_Sales_Amount Tie-Out: Silver={s_amt} | Gold={g_amt} | Match={s_amt == g_amt}\")\n",
+							"\n",
+							"# V4: Surrogate Key Non-Null Guarantee (All 4 columns expected = 0)\n",
+							"sk_cols  = [\"Order_Date_SK\", \"Customer_SK\", \"Product_SK\", \"Store_SK\"]\n",
+							"null_sks = {c: df_gold.filter(F.col(c).isNull()).count() for c in sk_cols}\n",
+							"print(f\"V4 - NULL Surrogate Keys (must all be 0): {null_sks}\")\n",
+							"\n",
+							"# V5: `-1` Unknown Member Audit & Dimension Referential Integrity\n",
+							"unknown_sks = {c: df_gold.filter(F.col(c) == -1).count() for c in sk_cols}\n",
+							"print(f\"V5 - Unknown (-1) Mapping Audit: {unknown_sks}\")\n",
+							"\n",
+							"dim_date_sks = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Date\").select(\"Date_SK\")\n",
+							"dim_cust_sks = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Customer\").select(\"Customer_SK\")\n",
+							"dim_prod_sks = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Product\").select(\"Product_SK\")\n",
+							"dim_stor_sks = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Store\").select(\"Store_SK\")\n",
+							"\n",
+							"orphan_date = df_gold.select(F.col(\"Order_Date_SK\").alias(\"Date_SK\")).distinct().join(dim_date_sks, \"Date_SK\", \"left_anti\").count()\n",
+							"orphan_cust = df_gold.join(dim_cust_sks, \"Customer_SK\", \"left_anti\").count()\n",
+							"orphan_prod = df_gold.join(dim_prod_sks, \"Product_SK\",  \"left_anti\").count()\n",
+							"orphan_stor = df_gold.join(dim_stor_sks, \"Store_SK\",    \"left_anti\").count()\n",
+							"print(f\"V5 - Orphan Foreign Keys not in Dimensions (must all be 0): Date={orphan_date}, Customer={orphan_cust}, Product={orphan_prod}, Store={orphan_stor}\")\n",
+							"\n",
+							"# V6: Date Domain Range Check (20240101..20261130 or -1)\n",
+							"out_of_range_dates = df_gold.filter(\"Order_Date_SK <> -1 AND Order_Date_SK NOT BETWEEN 20240101 AND 20261130\").count()\n",
+							"print(f\"V6 - Out-of-Range Order_Date_SK (must be 0): {out_of_range_dates}\")\n",
+							"\n",
+							"# V7: Business Summary & Sales by Product Category\n",
+							"print(\"V7 - Gold Sales Totals & Category Breakdown:\")\n",
+							"df_gold.agg(\n",
+							"    F.count(\"*\").alias(\"Lines\"),\n",
+							"    F.countDistinct(\"Order_ID\").alias(\"Orders\"),\n",
+							"    F.sum(\"Quantity\").alias(\"Units\"),\n",
+							"    F.sum(\"Line_Sales_Amount\").alias(\"Sales\")\n",
+							").show()\n",
+							"\n",
+							"dim_prod_cat = spark.read.format(\"delta\").load(f\"{gold_base}/Dim_Product\").select(\"Product_SK\", \"Category\")\n",
+							"(\n",
+							"    df_gold.join(dim_prod_cat, \"Product_SK\", \"left\")\n",
+							"    .groupBy(\"Category\")\n",
+							"    .agg(F.sum(\"Line_Sales_Amount\").alias(\"Sales\"))\n",
+							"    .orderBy(\"Category\")\n",
+							"    .show()\n",
+							")\n",
+							"\n",
+							"df_gold.show(5, truncate=False)"
+						],
+						"outputs": [],
+						"execution_count": 8
+					}
+				]
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/NB_Golde_Fact_Sales_Archived')]",
+			"type": "Microsoft.Synapse/workspaces/notebooks",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"folder": {
+					"name": "Archive/gold_archive"
+				},
+				"nbformat": 4,
+				"nbformat_minor": 2,
+				"bigDataPool": {
+					"referenceName": "sparkpool01",
+					"type": "BigDataPoolReference"
+				},
+				"sessionProperties": {
+					"driverMemory": "28g",
+					"driverCores": 4,
+					"executorMemory": "28g",
+					"executorCores": 4,
+					"numExecutors": 2,
+					"runAsWorkspaceSystemIdentity": false,
+					"conf": {
+						"spark.dynamicAllocation.enabled": "false",
+						"spark.dynamicAllocation.minExecutors": "2",
+						"spark.dynamicAllocation.maxExecutors": "2",
+						"spark.autotune.trackingId": "74c3335d-057e-4c28-93fe-fbb0ab9930ea"
+					}
+				},
+				"metadata": {
+					"saveOutput": true,
+					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "python"
+					},
+					"language_info": {
+						"name": "python"
+					},
+					"a365ComputeOptions": {
+						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"name": "sparkpool01",
+						"type": "Spark",
+						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"auth": {
+							"type": "AAD",
+							"authResource": "https://dev.azuresynapse.net"
+						},
+						"sparkVersion": "3.5",
+						"nodeCount": 3,
+						"cores": 4,
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
