@@ -21,15 +21,16 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "f4494ba1-22f2-4307-8ed8-1eae6c8048d2"
+				"spark.autotune.trackingId": "03189daa-0bb7-4cbd-aa75-d359a07076f2"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
-			"synapse_widget": {
-				"version": "0.1"
-			},
 			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "Synapse PySpark"
+			},
 			"language_info": {
 				"name": "python"
 			},
@@ -40,14 +41,13 @@
 				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
-					"authResource": "https://dev.azuresynapse.net",
-					"authHeader": null
+					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
 				"memory": 28,
-				"extraHeader": null
+				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
 		},
@@ -64,7 +64,8 @@
 					"from delta.tables import DeltaTable\n",
 					"\n",
 					""
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -249,7 +250,8 @@
 					"    # --------------------------------------------------------------------------\n",
 					"    cdf_df.createOrReplaceTempView(temp_view)\n",
 					"    return latest_version"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -298,7 +300,8 @@
 					"            WHEN NOT MATCHED THEN INSERT *\n",
 					"        \"\"\")\n",
 					"        print(f\"Updated gold_watermark: ({gold_table}, {silver_table}) -> version {version}\")"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -536,7 +539,8 @@
 					"        # 08 ALWAYS RELEASE CACHED DATAFRAME FROM EXECUTOR MEMORY\n",
 					"        # ----------------------------------------------------------------------\n",
 					"        staged_df.unpersist()"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -720,8 +724,143 @@
 					"            else:\n",
 					"                print(f\"No active rows in initial batch for {gold_db}.{table_name}; skipping initialization.\")\n",
 					"\n",
-					"        # ="
-				]
+					"        # ======================================================================\n",
+					"        # 06 BRANCH B: INCREMENTAL RUN — MERGE SCD TYPE 2 CHANGES\n",
+					"        # ======================================================================\n",
+					"        else:\n",
+					"            spark.sql(f\"\"\"\n",
+					"                CREATE TABLE IF NOT EXISTS {gold_db}.{table_name}\n",
+					"                USING DELTA\n",
+					"                LOCATION '{gold_path}'\n",
+					"            \"\"\")\n",
+					"\n",
+					"            if not staged_df.isEmpty():\n",
+					"                staged_df.createOrReplaceTempView(\"Staged_SCD2_Batch\")\n",
+					"\n",
+					"                join_cond = \" AND \".join([f\"target.{c} = source.{c}\" for c in bk_list])\n",
+					"                source_hash = _build_hash_expr(\"source\")\n",
+					"                target_hash = _build_hash_expr(\"target\")\n",
+					"\n",
+					"                # Build optional Type 1 in-place update expression for `overwrite_cols`\n",
+					"                if overwrite_cols:\n",
+					"                    ow_diff_cond = \" OR \".join([\n",
+					"                        f\"COALESCE(CAST(target.{c} AS STRING), '__NULL__') <> COALESCE(CAST(source.{c} AS STRING), '__NULL__')\"\n",
+					"                        for c in overwrite_cols\n",
+					"                    ])\n",
+					"                    ow_set_cols = list(dict.fromkeys(overwrite_cols + [\"_run_id\", \"_gold_updated_at\"]))\n",
+					"                    ow_update_set = \", \".join([f\"target.{c} = source.{c}\" for c in ow_set_cols])\n",
+					"                else:\n",
+					"                    ow_diff_cond = \"FALSE\"\n",
+					"                    ow_update_set = \"\"\n",
+					"\n",
+					"                # --------------------------------------------------------------\n",
+					"                # STEP 1: Identify rows needing a NEW current version\n",
+					"                #   (a) Brand-new Business Key (`target.sk IS NULL`), OR\n",
+					"                #   (b) Existing open row whose `tracked_cols` SHA-256 hash changed\n",
+					"                # --------------------------------------------------------------\n",
+					"                new_versions_df = spark.sql(f\"\"\"\n",
+					"                    SELECT\n",
+					"                        source.*\n",
+					"                    FROM Staged_SCD2_Batch AS source\n",
+					"                    LEFT JOIN {gold_db}.{table_name} AS target\n",
+					"                        ON {join_cond}\n",
+					"                       AND target.{is_current_col} = true\n",
+					"                    WHERE source._is_deleted = false\n",
+					"                      AND (\n",
+					"                          target.{sk_col} IS NULL\n",
+					"                          OR {source_hash} <> {target_hash}\n",
+					"                      )\n",
+					"                \"\"\").select(*business_cols)\n",
+					"\n",
+					"                # --------------------------------------------------------------\n",
+					"                # STEP 2: Single MERGE to:\n",
+					"                #   - Close (`Is_Current = false`) deleted rows OR tracked-changed rows\n",
+					"                #   - Overwrite (`Type 1`) untracked `overwrite_cols` in place\n",
+					"                #   - Insert brand-new Business Keys (`WHEN NOT MATCHED`)\n",
+					"                # --------------------------------------------------------------\n",
+					"                max_sk = spark.sql(\n",
+					"                    f\"SELECT COALESCE(MAX({sk_col}), 0) AS m FROM {gold_db}.{table_name}\"\n",
+					"                ).collect()[0][\"m\"]\n",
+					"\n",
+					"                spark.sql(f\"\"\"\n",
+					"                    CREATE OR REPLACE TEMP VIEW Staged_SCD2_With_SK AS\n",
+					"                    SELECT\n",
+					"                        CAST({max_sk} + ROW_NUMBER() OVER (ORDER BY {\", \".join(bk_list)}) AS BIGINT) AS {sk_col},\n",
+					"                        *,\n",
+					"                        current_timestamp() AS {effective_start_col},\n",
+					"                        CAST('9999-12-31 23:59:59' AS TIMESTAMP) AS {effective_end_col},\n",
+					"                        true AS {is_current_col}\n",
+					"                    FROM Staged_SCD2_Batch\n",
+					"                \"\"\")\n",
+					"\n",
+					"                insert_cols = \", \".join([sk_col] + business_cols + [effective_start_col, effective_end_col, is_current_col])\n",
+					"                insert_vals = \", \".join([f\"source.{c}\" for c in [sk_col] + business_cols + [effective_start_col, effective_end_col, is_current_col]])\n",
+					"\n",
+					"                overwrite_clause = (\n",
+					"                    f\"\"\"\n",
+					"                    WHEN MATCHED AND target.{is_current_col} = true\n",
+					"                                 AND source._is_deleted = false\n",
+					"                                 AND {source_hash} = {target_hash}\n",
+					"                                 AND ({ow_diff_cond}) THEN\n",
+					"                        UPDATE SET {ow_update_set}\n",
+					"                    \"\"\"\n",
+					"                    if overwrite_cols\n",
+					"                    else \"\"\n",
+					"                )\n",
+					"\n",
+					"                spark.sql(f\"\"\"\n",
+					"                    MERGE INTO {gold_db}.{table_name} AS target\n",
+					"                    USING Staged_SCD2_With_SK AS source\n",
+					"                    ON {join_cond} AND target.{is_current_col} = true\n",
+					"                    WHEN MATCHED AND target.{is_current_col} = true\n",
+					"                                 AND (source._is_deleted = true OR {source_hash} <> {target_hash}) THEN\n",
+					"                        UPDATE SET\n",
+					"                            target.{effective_end_col} = current_timestamp(),\n",
+					"                            target.{is_current_col} = false,\n",
+					"                            target._run_id = source._run_id,\n",
+					"                            target._gold_updated_at = source._gold_updated_at\n",
+					"                    {overwrite_clause}\n",
+					"                    WHEN NOT MATCHED AND source._is_deleted = false THEN\n",
+					"                        INSERT ({insert_cols}) VALUES ({insert_vals})\n",
+					"                \"\"\")\n",
+					"\n",
+					"                # --------------------------------------------------------------\n",
+					"                # STEP 3: Insert the NEW current versions for tracked-changed rows\n",
+					"                #   (Brand-new BKs were already inserted by Step 2 above, so we\n",
+					"                #    only insert rows whose previous version was just closed)\n",
+					"                # --------------------------------------------------------------\n",
+					"                if not new_versions_df.isEmpty():\n",
+					"                    existing_bks_df = spark.sql(f\"\"\"\n",
+					"                        SELECT DISTINCT {\", \".join(bk_list)}\n",
+					"                        FROM {gold_db}.{table_name}\n",
+					"                        WHERE {is_current_col} = false\n",
+					"                    \"\"\")\n",
+					"                    changed_only_df = new_versions_df.join(existing_bks_df, on=bk_list, how=\"inner\")\n",
+					"\n",
+					"                    if not changed_only_df.isEmpty():\n",
+					"                        max_sk_after = spark.sql(\n",
+					"                            f\"SELECT COALESCE(MAX({sk_col}), 0) AS m FROM {gold_db}.{table_name}\"\n",
+					"                        ).collect()[0][\"m\"]\n",
+					"\n",
+					"                        ordered_cols = [sk_col] + business_cols + [effective_start_col, effective_end_col, is_current_col]\n",
+					"                        to_insert_df = (\n",
+					"                            changed_only_df\n",
+					"                            .withColumn(sk_col, F.lit(max_sk_after) + F.row_number().over(Window.orderBy(*bk_list)).cast(\"bigint\"))\n",
+					"                            .withColumn(effective_start_col, F.current_timestamp())\n",
+					"                            .withColumn(effective_end_col, F.lit(high_end_ts).cast(\"timestamp\"))\n",
+					"                            .withColumn(is_current_col, F.lit(True))\n",
+					"                            .select(*ordered_cols)\n",
+					"                        )\n",
+					"                        to_insert_df.write.format(\"delta\").mode(\"append\").save(gold_path)\n",
+					"\n",
+					"                print(f\"Merged SCD2 incremental changes into {gold_db}.{table_name}\")\n",
+					"            else:\n",
+					"                print(f\"No staged rows to merge for {gold_db}.{table_name}; advancing watermarks only.\")\n",
+					"\n",
+					"    finally:\n",
+					"        staged_df.unpersist()"
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
