@@ -1,8 +1,8 @@
 {
-	"name": "NB_Gold_Dim_Queue",
+	"name": "NB_Gold_Dim_Queue_Archived",
 	"properties": {
 		"folder": {
-			"name": "03_Gold"
+			"name": "Archive/gold_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,
@@ -21,15 +21,16 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "843dd6c1-8526-49ed-8397-f449b7cd8cd8"
+				"spark.autotune.trackingId": "36a4387a-5fa2-4472-b17a-183ce3fa7394"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
-			"synapse_widget": {
-				"version": "0.1"
-			},
 			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "python"
+			},
 			"language_info": {
 				"name": "python"
 			},
@@ -40,14 +41,13 @@
 				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
-					"authResource": "https://dev.azuresynapse.net",
-					"authHeader": null
+					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
 				"memory": 28,
-				"extraHeader": null
+				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
 		},
@@ -79,7 +79,8 @@
 					"%%sql\n",
 					"-- Create the Gold database once (a lake database that holds the dimension tables)\n",
 					"CREATE DATABASE IF NOT EXISTS gold"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -120,7 +121,8 @@
 					")\n",
 					"USING DELTA\n",
 					"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Queue'"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -153,7 +155,8 @@
 					"    CAST(NULL AS STRING)\n",
 					"FROM (SELECT 1 AS x) AS one\n",
 					"WHERE NOT EXISTS (SELECT 1 FROM gold.Dim_Queue WHERE Queue_SK = -1)"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -198,7 +201,8 @@
 					"    ON d.Queue_ID = s.Queue_ID\n",
 					"-- Safety guard: a dimension row must have a business key\n",
 					"WHERE s.Queue_ID IS NOT NULL"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -238,7 +242,8 @@
 					"    Open_Cairo = src.Open_Cairo,\n",
 					"    Close_Cairo = src.Close_Cairo\n",
 					"-- Queue_SK and Queue_ID are never touched: the SK stays stable"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -266,7 +271,8 @@
 					"SELECT\n",
 					"    (SELECT COUNT(*) FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/queue_setup`) AS Silver_Rows,  -- expected 4\n",
 					"    (SELECT COUNT(*) FROM gold.Dim_Queue) AS Gold_Rows              -- expected 5"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -286,7 +292,8 @@
 					"-- V2: Surrogate key must be unique. Expected 0\n",
 					"SELECT COUNT(*) - COUNT(DISTINCT Queue_SK) AS Duplicate_SK\n",
 					"FROM gold.Dim_Queue"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -308,7 +315,8 @@
 					"FROM gold.Dim_Queue\n",
 					"GROUP BY Queue_ID\n",
 					"HAVING COUNT(*) > 1"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -329,7 +337,8 @@
 					"SELECT COUNT(*) AS Unknown_Rows\n",
 					"FROM gold.Dim_Queue\n",
 					"WHERE Queue_SK = -1 AND Queue_ID = 'UNKNOWN'"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -350,7 +359,8 @@
 					"SELECT COUNT(*) AS Missing_In_Gold\n",
 					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/queue_setup` AS s\n",
 					"LEFT ANTI JOIN gold.Dim_Queue AS d ON d.Queue_ID = s.Queue_ID"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -378,7 +388,8 @@
 					"   OR NOT (s.SLA_Target_Pct <=> d.SLA_Target_Pct)\n",
 					"   OR NOT (s.Open_Cairo <=> d.Open_Cairo)\n",
 					"   OR NOT (s.Close_Cairo <=> d.Close_Cairo)"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -400,7 +411,8 @@
 					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/queue_setup`\n",
 					"WHERE Queue_ID_DQ <> 'VALID' OR SLA_Threshold_Sec_DQ <> 'VALID' OR SLA_Target_Pct_DQ <> 'VALID'\n",
 					"   OR Open_Cairo_DQ <> 'VALID' OR Close_Cairo_DQ <> 'VALID' OR Operating_Hours_DQ <> 'VALID'"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -423,7 +435,8 @@
 					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/after_sales_case_log` AS f\n",
 					"LEFT ANTI JOIN gold.Dim_Queue AS d ON d.Queue_ID = f.Queue_ID\n",
 					"GROUP BY f.Queue_ID"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -446,7 +459,8 @@
 					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/telephony_daily_scorecard` AS f\n",
 					"LEFT ANTI JOIN gold.Dim_Queue AS d ON d.Queue_ID = f.Queue_ID\n",
 					"GROUP BY f.Queue_ID"
-				]
+				],
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -465,7 +479,8 @@
 					"%%sql\n",
 					"-- Final look at the dimension\n",
 					"SELECT * FROM gold.Dim_Queue ORDER BY Queue_SK"
-				]
+				],
+				"execution_count": null
 			}
 		]
 	}
