@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "0a8e5ffc-d297-49fe-aabe-e2568d040454"
+				"spark.autotune.trackingId": "f450f5d1-d1e5-404d-8b82-753e7b8fc11a"
 			}
 		},
 		"metadata": {
@@ -150,13 +150,14 @@
 					"    start_version = last_version + 1\n",
 					"    print(f\"Reading CDF for bronze.{table_name}: versions {start_version} -> {latest_version}\")\n",
 					"\n",
-					"    cdf_df = (\n",
+					"   cdf_df = (\n",
 					"        spark.read.format(\"delta\")\n",
 					"        .option(\"readChangeFeed\", \"true\")\n",
 					"        .option(\"startingVersion\", start_version)\n",
 					"        .option(\"endingVersion\", latest_version)\n",
 					"        .load(bronze_path)\n",
-					"        .filter(F.col(\"_change_type\").isin(\"insert\", \"update_postimage\"))\n",
+					"        .filter(F.col(\"_change_type\").isin(\"insert\", \"update_postimage\", \"delete\"))\n",
+					"        .withColumn(\"_is_deleted\", F.col(\"_change_type\") == F.lit(\"delete\"))\n",
 					"    )\n",
 					"\n",
 					"    # Guard against metadata-only Bronze commits (e.g., OPTIMIZE or TBLPROPERTIES) with 0 row changes\n",

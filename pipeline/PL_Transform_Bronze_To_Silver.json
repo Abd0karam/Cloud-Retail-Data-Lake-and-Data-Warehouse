@@ -3,8 +3,8 @@
 	"properties": {
 		"activities": [
 			{
-				"name": "Copy data1",
-				"type": "Copy",
+				"name": "Notebook1",
+				"type": "SynapseNotebook",
 				"dependsOn": [],
 				"policy": {
 					"timeout": "0.12:00:00",
@@ -15,10 +15,30 @@
 				},
 				"userProperties": [],
 				"typeProperties": {
-					"enableStaging": false
+					"notebook": {
+						"referenceName": "NB_Silver_After_Sales_Case_Log",
+						"type": "NotebookReference"
+					},
+					"parameters": {
+						"run_id": {
+							"value": "",
+							"type": "string"
+						}
+					},
+					"snapshot": true,
+					"sparkPool": {
+						"referenceName": "sparkpool01",
+						"type": "BigDataPoolReference"
+					}
 				}
 			}
 		],
+		"parameters": {
+			"run_id": {
+				"type": "string",
+				"defaultValue": "manual_run"
+			}
+		},
 		"annotations": []
 	}
 }

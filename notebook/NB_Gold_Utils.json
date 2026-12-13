@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "5206867f-4d4e-4491-80af-853d4ddad5ce"
+				"spark.autotune.trackingId": "ca99e4e7-bdab-4d05-b84f-2bd6a8eb9683"
 			}
 		},
 		"metadata": {
@@ -72,17 +72,6 @@
 				"source": [
 					"# 02 INCREMENTAL SILVER CDF READER\n",
 					"\n",
-					"def read_silver_cdf(\n",
-					"    silver_table: str,\n",
-					"    gold_table: str,\n",
-					"    temp_view: str,\n",
-					"    silver_folder: str = \"silver\",\n",
-					"    gold_folder: str = \"gold\",\n",
-					"    storage_account: str = \"dataengineerteam\",\n",
-					"    container: str = \"workspace\",\n",
-					"    base_folder: str = \"CloudRetailDataLake\",\n",
-					"    exit_if_empty: bool = True\n",
-					") -> int:\n",
 					"\n",
 					"    \"\"\"\n",
 					"    Reads incremental row-level changes from a Silver Delta table using Delta\n",
@@ -869,57 +858,6 @@
 					"        staged_df.unpersist()"
 				],
 				"execution_count": 5
-			},
-			{
-				"cell_type": "code",
-				"metadata": {
-					"run_control": {
-						"frozen": true
-					},
-					"editable": false,
-					"microsoft": {
-						"language": "sparksql"
-					},
-					"collapsed": false
-				},
-				"source": [
-					"%%sql\n",
-					"\n",
-					"SELECT\n",
-					"    table_name,\n",
-					"    last_processed_version,\n",
-					"    updated_at\n",
-					"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/control/silver_watermark`\n",
-					"ORDER BY table_name;"
-				],
-				"execution_count": 1
-			},
-			{
-				"cell_type": "code",
-				"metadata": {
-					"microsoft": {
-						"language": "sparksql"
-					},
-					"editable": false,
-					"run_control": {
-						"frozen": true
-					}
-				},
-				"source": [
-					"%%sql\n",
-					"\n",
-					"SELECT\n",
-					"    version,\n",
-					"    timestamp,\n",
-					"    operation,\n",
-					"    operationMetrics.numTargetRowsInserted AS inserted,\n",
-					"    operationMetrics.numTargetRowsUpdated  AS updated,\n",
-					"    operationMetrics.numTargetRowsDeleted  AS deleted\n",
-					"FROM (\n",
-					"    DESCRIBE HISTORY delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/product_catalog`)\n",
-					"ORDER BY version;"
-				],
-				"execution_count": 3
 			}
 		]
 	}
