@@ -1,8 +1,8 @@
 {
-	"name": "NB_Gold_Fact_Order",
+	"name": "NB_Gold_Fact_Order_Archived",
 	"properties": {
 		"folder": {
-			"name": "03_Gold"
+			"name": "Archive/gold_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,
@@ -21,184 +21,16 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "06248d44-d03e-43fd-99e9-ef4519666f1d"
+				"spark.autotune.trackingId": "197f17d1-0944-4dc1-af9a-8c8bdc64d910"
 			}
 		},
 		"metadata": {
 			"saveOutput": true,
-			"synapse_widget": {
-				"version": "0.1",
-				"state": {
-					"c0964d89-f795-4187-a405-6fdfe2b8797f": {
-						"type": "Synapse.DataFrame",
-						"sync_state": {
-							"table": {
-								"rows": [
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									}
-								],
-								"schema": [
-									{
-										"key": "0",
-										"name": "0",
-										"type": "string"
-									}
-								],
-								"truncated": false
-							},
-							"isSummary": false,
-							"language": "python",
-							"wranglerEntryContext": null
-						},
-						"persist_state": {
-							"view": {
-								"type": "details",
-								"chartOptions": {
-									"chartType": "bar",
-									"aggregationType": "count",
-									"categoryFieldKeys": [
-										"0"
-									],
-									"seriesFieldKeys": [
-										"0"
-									],
-									"isStacked": false
-								}
-							}
-						}
-					},
-					"d27dc2a6-4f71-4dac-8285-63c1894ce841": {
-						"type": "Synapse.DataFrame",
-						"sync_state": {
-							"table": {
-								"rows": [
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									},
-									{
-										"0": {
-											"_FileInfo__j_file_info": null
-										}
-									}
-								],
-								"schema": [
-									{
-										"key": "0",
-										"name": "0",
-										"type": "string"
-									}
-								],
-								"truncated": false
-							},
-							"isSummary": false,
-							"language": "python",
-							"wranglerEntryContext": null
-						},
-						"persist_state": {
-							"view": {
-								"type": "details",
-								"chartOptions": {
-									"chartType": "bar",
-									"aggregationType": "count",
-									"categoryFieldKeys": [
-										"0"
-									],
-									"seriesFieldKeys": [
-										"0"
-									],
-									"isStacked": false
-								}
-							}
-						}
-					}
-				}
-			},
 			"enableDebugMode": false,
+			"kernelspec": {
+				"name": "synapse_pyspark",
+				"display_name": "python"
+			},
 			"language_info": {
 				"name": "python"
 			},
@@ -209,14 +41,13 @@
 				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
-					"authResource": "https://dev.azuresynapse.net",
-					"authHeader": null
+					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
 				"memory": 28,
-				"extraHeader": null
+				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
 		},
