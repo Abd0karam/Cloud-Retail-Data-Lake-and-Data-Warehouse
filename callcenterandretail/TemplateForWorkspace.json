@@ -1067,6 +1067,9 @@
 			"type": "Microsoft.Synapse/workspaces/notebooks",
 			"apiVersion": "2019-06-01-preview",
 			"properties": {
+				"folder": {
+					"name": "03_Gold"
+				},
 				"nbformat": 4,
 				"nbformat_minor": 2,
 				"bigDataPool": {
@@ -1083,7 +1086,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "7746de36-d257-415c-bc51-53505b724ccf"
+						"spark.autotune.trackingId": "b99e3d04-2f7f-43cc-a286-73facb696af5"
 					}
 				},
 				"metadata": {
@@ -1121,7 +1124,7 @@
 							"%run Utils/NB_Gold_Utils"
 						],
 						"outputs": [],
-						"execution_count": 6
+						"execution_count": 8
 					},
 					{
 						"cell_type": "code",
@@ -1131,7 +1134,7 @@
 							"from pyspark.sql import Window, functions as F"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 9
 					},
 					{
 						"cell_type": "code",
@@ -1151,7 +1154,7 @@
 							"print(f\"Starting NB_Gold_Dim_Agent | run_id={run_id}\")"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 10
 					},
 					{
 						"cell_type": "code",
@@ -1180,7 +1183,7 @@
 							"print(f\"Captured Silver versions: {source_versions}\")"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 11
 					},
 					{
 						"cell_type": "code",
@@ -1244,7 +1247,7 @@
 							"print(f\"Staged Gold_Dim_Agent_Staged rows: {spark.table('Gold_Dim_Agent_Staged').count()}\")"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 12
 					},
 					{
 						"cell_type": "code",
@@ -1321,7 +1324,7 @@
 							""
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 13
 					},
 					{
 						"cell_type": "code",
@@ -1384,7 +1387,7 @@
 							"\"\"\").show(truncate=False)"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 14
 					}
 				]
 			},
@@ -1396,7 +1399,7 @@
 			"apiVersion": "2019-06-01-preview",
 			"properties": {
 				"folder": {
-					"name": "03_Gold"
+					"name": "Archive/gold_archive"
 				},
 				"nbformat": 4,
 				"nbformat_minor": 2,
