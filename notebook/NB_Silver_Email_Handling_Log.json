@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "edac8f36-672d-4bb5-8437-8b75538484a7"
+				"spark.autotune.trackingId": "c87bcc09-7771-410d-bb16-56f13c974ed1"
 			}
 		},
 		"metadata": {
@@ -66,14 +66,14 @@
 					"base_folder = \"CloudRetailDataLake\"\n",
 					"silver_folder = \"silver\""
 				],
-				"execution_count": 3
+				"execution_count": 1
 			},
 			{
 				"cell_type": "code",
 				"source": [
-					"%run Utils/NB_Silver_Utils"
+					""
 				],
-				"execution_count": 4
+				"execution_count": 3
 			},
 			{
 				"cell_type": "code",

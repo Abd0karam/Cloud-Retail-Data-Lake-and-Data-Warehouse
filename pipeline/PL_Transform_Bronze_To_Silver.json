@@ -5,7 +5,14 @@
 			{
 				"name": "Silver_After_Sale_Case_Log",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait3",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -21,19 +28,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -41,13 +60,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Chat_Log",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait2",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -63,19 +95,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -83,13 +127,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Customer_Registry",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait2",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -105,19 +162,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -125,13 +194,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Email_Handling_Log",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait2",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -147,19 +229,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -167,13 +261,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Order_Items_Data",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait1",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -189,19 +296,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -209,11 +328,17 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
-				"name": "NB_Silver_Order_Transactions",
+				"name": "Silver_Order_Transactions",
 				"type": "SynapseNotebook",
 				"dependsOn": [],
 				"policy": {
@@ -231,19 +356,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -251,7 +388,13 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
@@ -273,19 +416,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -293,7 +448,13 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
@@ -315,19 +476,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -335,13 +508,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Queue_Setup",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait1",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -357,19 +543,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -377,13 +575,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Storefront_Registry",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait1",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -399,19 +610,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -419,13 +642,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Telephony_Daily_Scorecard",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait3",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -441,19 +677,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -461,13 +709,26 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
-					}
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
 				}
 			},
 			{
 				"name": "Silver_Workforce_Roster",
 				"type": "SynapseNotebook",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Wait3",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 2,
@@ -483,19 +744,31 @@
 					},
 					"parameters": {
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"run_id": {
-							"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+							"value": {
+								"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+								"type": "Expression"
+							},
 							"type": "string"
 						}
 					},
@@ -503,7 +776,97 @@
 					"sparkPool": {
 						"referenceName": "sparkpool01",
 						"type": "BigDataPoolReference"
+					},
+					"conf": {
+						"spark.dynamicAllocation.enabled": null,
+						"spark.dynamicAllocation.minExecutors": null,
+						"spark.dynamicAllocation.maxExecutors": null
+					},
+					"numExecutors": null
+				}
+			},
+			{
+				"name": "Wait1",
+				"type": "Wait",
+				"dependsOn": [
+					{
+						"activity": "Silver_Order_Transactions",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Silver_Org_Reporting_Structure",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Silver_Product_Catalog",
+						"dependencyConditions": [
+							"Succeeded"
+						]
 					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"waitTimeInSeconds": 1
+				}
+			},
+			{
+				"name": "Wait2",
+				"type": "Wait",
+				"dependsOn": [
+					{
+						"activity": "Silver_Order_Items_Data",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Silver_Queue_Setup",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Silver_Storefront_Registry",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"waitTimeInSeconds": 1
+				}
+			},
+			{
+				"name": "Wait3",
+				"type": "Wait",
+				"dependsOn": [
+					{
+						"activity": "Silver_Chat_Log",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Silver_Email_Handling_Log",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Silver_Customer_Registry",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"waitTimeInSeconds": 1
 				}
 			}
 		],
