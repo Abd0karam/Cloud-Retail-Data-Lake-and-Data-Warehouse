@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "ca99e4e7-bdab-4d05-b84f-2bd6a8eb9683"
+				"spark.autotune.trackingId": "cb9f948f-ee79-485d-b1e2-a127219c1f91"
 			}
 		},
 		"metadata": {
@@ -144,7 +144,7 @@
 					"    temp_view: str,\n",
 					"    silver_folder: str = \"silver\",\n",
 					"    gold_folder: str = \"gold\",\n",
-					"    storage_account: str = \"dataengteam\",\n",
+					"    storage_account: str = \"dataengineerteam\",\n",
 					"    container: str = \"workspace\",\n",
 					"    base_folder: str = \"CloudRetailDataLake\",\n",
 					"    exit_if_empty: bool = True\n",
@@ -317,7 +317,7 @@
 					"    unknown_row: dict = None,\n",
 					"    delete_on_source_delete: bool = False,\n",
 					"    gold_folder: str = \"gold\",\n",
-					"    storage_account: str = \"dataengteam\",\n",
+					"    storage_account: str = \"dataengineerteam\",\n",
 					"    container: str = \"workspace\",\n",
 					"    base_folder: str = \"CloudRetailDataLake\"\n",
 					"):\n",
@@ -560,7 +560,7 @@
 					"    effective_end_col: str = \"Effective_End_Date\",\n",
 					"    is_current_col: str = \"Is_Current\",\n",
 					"    gold_folder: str = \"gold\",\n",
-					"    storage_account: str = \"dataengteam\",\n",
+					"    storage_account: str = \"dataengineerteam\",\n",
 					"    container: str = \"workspace\",\n",
 					"    base_folder: str = \"CloudRetailDataLake\"\n",
 					"):\n",

@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "f450f5d1-d1e5-404d-8b82-753e7b8fc11a"
+				"spark.autotune.trackingId": "c99cdd7f-304e-40d5-b74a-2dbebb41e1d6"
 			}
 		},
 		"metadata": {
@@ -196,7 +196,7 @@
 					"    run_id: str,\n",
 					"    quarantine_condition: str = None,\n",
 					"    silver_folder: str = \"silver_test\",\n",
-					"    storage_account: str = \"dataengteam\",\n",
+					"    storage_account: str = \"dataengineerteam\",\n",
 					"    container: str = \"workspace\",\n",
 					"    base_folder: str = \"CloudRetailDataLake\"\n",
 					"):\n",
