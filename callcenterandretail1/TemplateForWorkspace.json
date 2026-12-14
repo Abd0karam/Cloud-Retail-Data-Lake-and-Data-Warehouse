@@ -1558,11 +1558,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -1627,11 +1627,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -1696,11 +1696,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -1765,11 +1765,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -1834,11 +1834,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -2089,11 +2089,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -2158,11 +2158,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -2227,11 +2227,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -2296,11 +2296,11 @@
 							"executorSize": "Small",
 							"conf": {
 								"spark.dynamicAllocation.enabled": false,
-								"spark.dynamicAllocation.minExecutors": null,
-								"spark.dynamicAllocation.maxExecutors": null
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
 							},
 							"driverSize": "Small",
-							"numExecutors": null
+							"numExecutors": 2
 						}
 					},
 					{
@@ -19192,7 +19192,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "34c47e59-89a0-4287-a726-7dbb9acf3c10"
+						"spark.autotune.trackingId": "0d4b4959-47db-43d4-9913-7898bad93142"
 					}
 				},
 				"metadata": {
@@ -19231,7 +19231,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Queue_Setup AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/queue_setup`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/Queue_Setup`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -21569,7 +21569,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "e762c305-c0a0-4dbb-9163-deb9df1859a5"
+						"spark.autotune.trackingId": "20503bd5-6d52-45c2-92c2-3e760047b604"
 					}
 				},
 				"metadata": {
@@ -21594,8 +21594,7 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"automaticScaleJobs": false
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -21642,7 +21641,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"from pyspark.sql import functions as F\n",
 							"from delta.tables import DeltaTable\n",
@@ -21737,7 +21735,6 @@
 					},
 					{
 						"cell_type": "code",
-						"metadata": {},
 						"source": [
 							"def write_to_silver(\n",
 							"    cleaned_view: str,\n",
