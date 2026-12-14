@@ -2,7 +2,7 @@
 	"name": "NB_Bronze_Full_Load",
 	"properties": {
 		"folder": {
-			"name": "01_Bronze"
+			"name": "Archive/bronze_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,
@@ -46,8 +46,7 @@
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
-				"memory": 28,
-				"automaticScaleJobs": false
+				"memory": 28
 			},
 			"sessionKeepAliveTimeout": 10
 		},

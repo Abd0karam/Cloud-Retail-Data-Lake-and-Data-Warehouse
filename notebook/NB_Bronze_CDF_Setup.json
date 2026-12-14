@@ -3,7 +3,7 @@
 	"properties": {
 		"description": "One time run notebook to enable CDF for bronze tables",
 		"folder": {
-			"name": "01_Bronze"
+			"name": "Archive/bronze_archive"
 		},
 		"nbformat": 4,
 		"nbformat_minor": 2,
@@ -22,7 +22,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "a384cabd-3a85-4ae3-9fcc-b21220a0982e"
+				"spark.autotune.trackingId": "d27f8638-408b-41ee-a1dd-9d9bbde5f8ed"
 			}
 		},
 		"metadata": {

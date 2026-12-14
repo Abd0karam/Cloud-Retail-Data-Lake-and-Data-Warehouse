@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "8797ca7c-7eb5-4764-a1e1-50f2a8949ff1"
+				"spark.autotune.trackingId": "cb9a3b65-1925-4a99-883d-e0ab1e3102d7"
 			}
 		},
 		"metadata": {
@@ -66,7 +66,7 @@
 					"container = \"workspace\"\n",
 					"base_folder = \"CloudRetailDataLake\""
 				],
-				"execution_count": 6
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",

@@ -1,0 +1,183 @@
+{
+	"name": "PL_Master_EndToEnd",
+	"properties": {
+		"activities": [
+			{
+				"name": "PL_Ingest_AzureSQL_To_ADLS_Landing",
+				"type": "ExecutePipeline",
+				"dependsOn": [],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "PL_Ingest_AzureSQL_To_ADLS_Landing",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"p_run_id": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"p_storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "Expression"
+						},
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "PL_Ingest_Landing_To_Bronze",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "PL_Ingest_AzureSQL_To_ADLS_Landing",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "PL_Ingest_Landing_To_Bronze",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"p_run_id": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
+						"p_storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "Expression"
+						},
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "PL_Transform_Bronze_To_Silver",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "PL_Ingest_Landing_To_Bronze",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "PL_Transform_Bronze_To_Silver",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"p_storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "Expression"
+						},
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						},
+						"p_run_id": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "PL_Ingest_Silver_To_Gold",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "PL_Transform_Bronze_To_Silver",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "PL_Ingest_Silver_To_Gold",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"p_storage_account": {
+							"value": "@pipeline().parameters.p_storage_account",
+							"type": "Expression"
+						},
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						},
+						"p_run_id": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						}
+					}
+				}
+			}
+		],
+		"parameters": {
+			"p_run_id": {
+				"type": "string",
+				"defaultValue": "@pipeline().RunId"
+			},
+			"p_storage_account": {
+				"type": "string",
+				"defaultValue": "dataengteam"
+			},
+			"p_container": {
+				"type": "string",
+				"defaultValue": "workspace"
+			},
+			"p_base_folder": {
+				"type": "string",
+				"defaultValue": "CloudRetailDataLake"
+			}
+		},
+		"annotations": []
+	}
+}

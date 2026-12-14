@@ -236,7 +236,20 @@
 		],
 		"parameters": {
 			"p_run_id": {
-				"type": "string"
+				"type": "string",
+				"defaultValue": "@pipeline().RunId"
+			},
+			"p_storage_account": {
+				"type": "string",
+				"defaultValue": "@pipeline().parameters.p_storage_account"
+			},
+			"p_container": {
+				"type": "string",
+				"defaultValue": "@pipeline().parameters.p_container"
+			},
+			"p_base_folder": {
+				"type": "string",
+				"defaultValue": "@pipeline().parameters.p_base_folder"
 			}
 		},
 		"annotations": [],
