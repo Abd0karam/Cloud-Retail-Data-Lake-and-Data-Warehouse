@@ -3120,7 +3120,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "57c1bce2-2ad3-47b1-b678-e02df006d7a7"
+						"spark.autotune.trackingId": "4db3b25e-8385-4fe7-af4c-492790a3f8c6"
 					}
 				},
 				"metadata": {
@@ -3873,7 +3873,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "b2d2e0c6-4d41-4091-bf9d-49f2e2585523"
+						"spark.autotune.trackingId": "a6be8c30-e692-493d-80bc-e621dca77c21"
 					}
 				},
 				"metadata": {
@@ -4599,7 +4599,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "1acfcda9-f1b3-4281-ac90-ad05818c151d"
+						"spark.autotune.trackingId": "dce858b0-1fbf-4361-9d48-e7c50f0e365b"
 					}
 				},
 				"metadata": {
@@ -13470,7 +13470,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "3b668b0b-4cf2-4e72-9724-eb52b884d3eb"
+						"spark.autotune.trackingId": "2604cbca-c374-45c7-8a1f-c881642e1537"
 					}
 				},
 				"metadata": {
@@ -13495,7 +13495,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -13529,6 +13530,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"#initialize Bronze Lake Database and Paths\n",
 							"\n",
@@ -13547,6 +13549,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"spark.sql(\"CREATE DATABASE IF NOT EXISTS bronze\")"
 						],
@@ -13555,6 +13558,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"from pyspark.sql import functions as F\n",
 							"from pyspark.sql.window import Window\n",
@@ -13682,7 +13686,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "f6252590-fdfb-416c-9bca-45cd6d176096"
+						"spark.autotune.trackingId": "1b72baf9-4956-498c-ae8c-4393dba1ad63"
 					}
 				},
 				"metadata": {
@@ -14266,7 +14270,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "e54f1f38-7564-4694-ad44-49ff5594665a"
+						"spark.autotune.trackingId": "ea3ec047-1783-46da-968e-306e297ce528"
 					}
 				},
 				"metadata": {
@@ -14528,7 +14532,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "81172ae6-2ed5-4f8b-bd6c-1341e7003883"
+						"spark.autotune.trackingId": "bb489307-5269-4c46-9c30-4d46ff6882ab"
 					}
 				},
 				"metadata": {
@@ -15006,7 +15010,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "ce94778d-ae40-439a-a466-3c2e150560ca"
+						"spark.autotune.trackingId": "39033898-f3ba-439e-b85b-176ee51ff5d0"
 					}
 				},
 				"metadata": {
@@ -16279,7 +16283,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "c3a666b6-784c-47e1-be26-b4d202414c8c"
+						"spark.autotune.trackingId": "d9f96c98-d19c-4387-862b-d779c5188d88"
 					}
 				},
 				"metadata": {
@@ -16820,7 +16824,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "6569b409-a503-40ca-9e5e-46c67fd64c50"
+						"spark.autotune.trackingId": "bd5542bf-f11c-478e-adff-93dc5878971c"
 					}
 				},
 				"metadata": {
@@ -18047,7 +18051,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "83fe3fbc-669a-41c3-b487-5fefca8309dd"
+						"spark.autotune.trackingId": "adc2e187-3451-4a82-980d-656893a457c0"
 					}
 				},
 				"metadata": {
@@ -19243,7 +19247,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "85ee020d-27b2-4bf5-a533-ead4797f591e"
+						"spark.autotune.trackingId": "f140b986-dd81-4d94-b7a2-43a8b01f5731"
 					}
 				},
 				"metadata": {
@@ -23306,71 +23310,6 @@
 			},
 			"dependsOn": [],
 			"location": "francecentral"
-		},
-		{
-			"name": "[concat(parameters('workspaceName'), '/Notebook 1')]",
-			"type": "Microsoft.Synapse/workspaces/notebooks",
-			"apiVersion": "2019-06-01-preview",
-			"properties": {
-				"nbformat": 4,
-				"nbformat_minor": 2,
-				"bigDataPool": {
-					"referenceName": "sparkpool01",
-					"type": "BigDataPoolReference"
-				},
-				"sessionProperties": {
-					"driverMemory": "28g",
-					"driverCores": 4,
-					"executorMemory": "28g",
-					"executorCores": 4,
-					"numExecutors": 2,
-					"conf": {
-						"spark.dynamicAllocation.enabled": "false",
-						"spark.dynamicAllocation.minExecutors": "2",
-						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "3aec5856-7d96-4663-b973-3b534ad89763"
-					}
-				},
-				"metadata": {
-					"saveOutput": true,
-					"enableDebugMode": false,
-					"kernelspec": {
-						"name": "synapse_pyspark",
-						"display_name": "Synapse PySpark"
-					},
-					"language_info": {
-						"name": "python"
-					},
-					"a365ComputeOptions": {
-						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
-						"name": "sparkpool01",
-						"type": "Spark",
-						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
-						"auth": {
-							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net"
-						},
-						"sparkVersion": "3.5",
-						"nodeCount": 3,
-						"cores": 4,
-						"memory": 28,
-						"automaticScaleJobs": false
-					},
-					"sessionKeepAliveTimeout": 30
-				},
-				"cells": [
-					{
-						"cell_type": "code",
-						"metadata": {},
-						"source": [
-							"DESCRIBE DATABASE EXTENDED silver;"
-						],
-						"outputs": [],
-						"execution_count": null
-					}
-				]
-			},
-			"dependsOn": []
 		}
 	]
 }
