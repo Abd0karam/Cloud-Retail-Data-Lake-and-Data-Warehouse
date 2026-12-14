@@ -1,5 +1,5 @@
 {
-	"name": "NB_Silver_Utils_Utilities",
+	"name": "NB_Silver_Utils",
 	"properties": {
 		"folder": {
 			"name": "Utils"
@@ -46,8 +46,7 @@
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
 				"cores": 4,
-				"memory": 28,
-				"automaticScaleJobs": false
+				"memory": 28
 			},
 			"sessionKeepAliveTimeout": 30
 		},
