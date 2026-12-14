@@ -17,10 +17,7 @@
 					},
 					"waitOnCompletion": true,
 					"parameters": {
-						"p_run_id": {
-							"value": "@pipeline().RunId",
-							"type": "Expression"
-						},
+						"p_run_id": "manual",
 						"p_storage_account": {
 							"value": "@pipeline().parameters.p_storage_account",
 							"type": "Expression"
@@ -163,11 +160,11 @@
 		"parameters": {
 			"p_run_id": {
 				"type": "string",
-				"defaultValue": "@pipeline().RunId"
+				"defaultValue": "manual"
 			},
 			"p_storage_account": {
 				"type": "string",
-				"defaultValue": "dataengteam"
+				"defaultValue": "dataengineerteam"
 			},
 			"p_container": {
 				"type": "string",
