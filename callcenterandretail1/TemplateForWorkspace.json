@@ -111,7 +111,7 @@
 									},
 									"inputs": [
 										{
-											"referenceName": "RetailSoureDB",
+											"referenceName": "RetailSourceDB",
 											"type": "DatasetReference",
 											"parameters": {
 												"TableName": {
@@ -182,13 +182,10 @@
 									},
 									"inputs": [
 										{
-											"referenceName": "RetailSoureDB",
+											"referenceName": "RetailSourceDB",
 											"type": "DatasetReference",
 											"parameters": {
-												"TableName": {
-													"value": "@item().table_name",
-													"type": "Expression"
-												}
+												"TableName": "Customer_Registry"
 											}
 										}
 									],
@@ -233,10 +230,10 @@
 								"partitionOption": "None"
 							},
 							"dataset": {
-								"referenceName": "RetailSoureDB",
+								"referenceName": "RetailSourceDB",
 								"type": "DatasetReference",
 								"parameters": {
-									"TableName": "watermark_config"
+									"TableName": "Customer_Registry"
 								}
 							},
 							"firstRowOnly": false
@@ -284,14 +281,27 @@
 				},
 				"parameters": {
 					"p_run_id": {
-						"type": "string"
+						"type": "string",
+						"defaultValue": "manual"
+					},
+					"p_storage_account": {
+						"type": "string",
+						"defaultValue": "@pipeline().parameters.p_storage_account"
+					},
+					"p_container": {
+						"type": "string",
+						"defaultValue": "@pipeline().parameters.p_container"
+					},
+					"p_base_folder": {
+						"type": "string",
+						"defaultValue": "@pipeline().parameters.p_base_folder"
 					}
 				},
 				"annotations": [],
 				"lastPublishTime": "2026-12-09T17:48:24Z"
 			},
 			"dependsOn": [
-				"[concat(variables('workspaceId'), '/datasets/RetailSoureDB')]",
+				"[concat(variables('workspaceId'), '/datasets/RetailSourceDB')]",
 				"[concat(variables('workspaceId'), '/linkedServices/RetailSourceDB')]",
 				"[concat(variables('workspaceId'), '/datasets/parquetfiles')]"
 			]
@@ -322,10 +332,10 @@
 								"partitionOption": "None"
 							},
 							"dataset": {
-								"referenceName": "RetailSoureDB",
+								"referenceName": "RetailSourceDB",
 								"type": "DatasetReference",
 								"parameters": {
-									"TableName": "watermark_config"
+									"TableName": "Customer_Registry"
 								}
 							},
 							"firstRowOnly": false
@@ -364,15 +374,24 @@
 									"type": "string"
 								},
 								"storage_account": {
-									"value": "dataengteam",
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
 									"type": "string"
 								},
 								"container": {
-									"value": "workspace",
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
 									"type": "string"
 								},
 								"base_folder": {
-									"value": "CloudRetailDataLake",
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
 									"type": "string"
 								},
 								"tables_json": {
@@ -402,20 +421,2014 @@
 				},
 				"parameters": {
 					"p_run_id": {
-						"type": "string"
+						"type": "string",
+						"defaultValue": "manual"
+					},
+					"p_container": {
+						"type": "string",
+						"defaultValue": "workspace"
+					},
+					"p_storage_account": {
+						"type": "string",
+						"defaultValue": "dataengineerteam"
+					},
+					"p_base_folder": {
+						"type": "string",
+						"defaultValue": "CloudRetailDataLake"
 					}
 				},
 				"annotations": [],
 				"lastPublishTime": "2026-12-09T17:54:12Z"
 			},
 			"dependsOn": [
-				"[concat(variables('workspaceId'), '/datasets/RetailSoureDB')]",
+				"[concat(variables('workspaceId'), '/datasets/RetailSourceDB')]",
 				"[concat(variables('workspaceId'), '/notebooks/NB_Ingest_Landing_To_Bronze')]",
 				"[concat(variables('workspaceId'), '/bigDataPools/sparkpool01')]"
 			]
 		},
 		{
-			"name": "[concat(parameters('workspaceName'), '/RetailSoureDB')]",
+			"name": "[concat(parameters('workspaceName'), '/PL_Ingest_Silver_To_Gold')]",
+			"type": "Microsoft.Synapse/workspaces/pipelines",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"activities": [
+					{
+						"name": "Dim_Product",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Dim_Product",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Dim_Queue",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Dim_Queue",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Dim_Agent",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Dim_Agent",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Dim_Channel",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Dim_Channel",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Dim_Customer",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Dim_Customer",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "DIm_Date",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Dim_Date",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Dim_Store",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Dim_Store",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Fact_Agent_Daily",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait_For_Dimensions",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Fact_Agent_Daily",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Fact_Support_Case",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait_For_Dimensions",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Fact_Support_Case",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Fact_Email_Event",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait_For_Dimensions",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Fact_Email_Event",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Fact_Sales",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait_For_Dimensions",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Golde_Fact_Sales",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Fact_Order",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait_For_Dimensions",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Gold_Fact_Order",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"conf": {
+								"spark.dynamicAllocation.enabled": null,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Wait_For_Dimensions",
+						"type": "Wait",
+						"dependsOn": [
+							{
+								"activity": "DIm_Date",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Dim_Product",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Dim_Agent",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Dim_Queue",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Dim_Store",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Dim_Channel",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Dim_Customer",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"waitTimeInSeconds": 2
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"p_storage_account": {
+						"type": "string",
+						"defaultValue": "dataengineerteam"
+					},
+					"p_container": {
+						"type": "string",
+						"defaultValue": "workspace"
+					},
+					"p_base_folder": {
+						"type": "string",
+						"defaultValue": "CloudRetailDataLake"
+					},
+					"p_run_id": {
+						"type": "string",
+						"defaultValue": "manual"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Dim_Product')]",
+				"[concat(variables('workspaceId'), '/bigDataPools/sparkpool01')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Dim_Queue')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Dim_Agent')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Dim_Channel')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Dim_Customer')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Dim_Date')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Dim_Store')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Fact_Agent_Daily')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Fact_Support_Case')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Fact_Email_Event')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Golde_Fact_Sales')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Gold_Fact_Order')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/PL_Master_EndToEnd')]",
+			"type": "Microsoft.Synapse/workspaces/pipelines",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"activities": [
+					{
+						"name": "PL_Ingest_AzureSQL_To_ADLS_Landing",
+						"type": "ExecutePipeline",
+						"dependsOn": [],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "PL_Ingest_AzureSQL_To_ADLS_Landing",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"p_run_id": "manual",
+								"p_storage_account": {
+									"value": "@pipeline().parameters.p_storage_account",
+									"type": "Expression"
+								},
+								"p_container": {
+									"value": "@pipeline().parameters.p_container",
+									"type": "Expression"
+								},
+								"p_base_folder": {
+									"value": "@pipeline().parameters.p_base_folder",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					{
+						"name": "PL_Ingest_Landing_To_Bronze",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "PL_Ingest_AzureSQL_To_ADLS_Landing",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "PL_Ingest_Landing_To_Bronze",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"p_run_id": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								},
+								"p_container": {
+									"value": "@pipeline().parameters.p_container",
+									"type": "Expression"
+								},
+								"p_storage_account": {
+									"value": "@pipeline().parameters.p_storage_account",
+									"type": "Expression"
+								},
+								"p_base_folder": {
+									"value": "@pipeline().parameters.p_base_folder",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					{
+						"name": "PL_Transform_Bronze_To_Silver",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "PL_Ingest_Landing_To_Bronze",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "PL_Transform_Bronze_To_Silver",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"p_storage_account": {
+									"value": "@pipeline().parameters.p_storage_account",
+									"type": "Expression"
+								},
+								"p_container": {
+									"value": "@pipeline().parameters.p_container",
+									"type": "Expression"
+								},
+								"p_base_folder": {
+									"value": "@pipeline().parameters.p_base_folder",
+									"type": "Expression"
+								},
+								"p_run_id": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					{
+						"name": "PL_Ingest_Silver_To_Gold",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "PL_Transform_Bronze_To_Silver",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "PL_Ingest_Silver_To_Gold",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"p_storage_account": {
+									"value": "@pipeline().parameters.p_storage_account",
+									"type": "Expression"
+								},
+								"p_container": {
+									"value": "@pipeline().parameters.p_container",
+									"type": "Expression"
+								},
+								"p_base_folder": {
+									"value": "@pipeline().parameters.p_base_folder",
+									"type": "Expression"
+								},
+								"p_run_id": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								}
+							}
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"p_run_id": {
+						"type": "string",
+						"defaultValue": "manual"
+					},
+					"p_storage_account": {
+						"type": "string",
+						"defaultValue": "dataengineerteam"
+					},
+					"p_container": {
+						"type": "string",
+						"defaultValue": "workspace"
+					},
+					"p_base_folder": {
+						"type": "string",
+						"defaultValue": "CloudRetailDataLake"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('workspaceId'), '/pipelines/PL_Ingest_AzureSQL_To_ADLS_Landing')]",
+				"[concat(variables('workspaceId'), '/pipelines/PL_Ingest_Landing_To_Bronze')]",
+				"[concat(variables('workspaceId'), '/pipelines/PL_Transform_Bronze_To_Silver')]",
+				"[concat(variables('workspaceId'), '/pipelines/PL_Ingest_Silver_To_Gold')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/PL_Transform_Bronze_To_Silver')]",
+			"type": "Microsoft.Synapse/workspaces/pipelines",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"activities": [
+					{
+						"name": "Silver_After_Sale_Case_Log",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait3",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_After_Sales_Case_Log",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Chat_Log",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait2",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Chat_Log",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Customer_Registry",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait2",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Customer_Registry",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Email_Handling_Log",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait2",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Email_Handling_Log",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Order_Items_Data",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Order_Items_Data",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Order_Transactions",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Order_Transactions",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
+							},
+							"driverSize": "Small",
+							"numExecutors": 2
+						}
+					},
+					{
+						"name": "Silver_Org_Reporting_Structure",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Org_Reporting_Structure",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
+							},
+							"driverSize": "Small",
+							"numExecutors": 2
+						}
+					},
+					{
+						"name": "Silver_Product_Catalog",
+						"type": "SynapseNotebook",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Product_Catalog",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": 2,
+								"spark.dynamicAllocation.maxExecutors": 2
+							},
+							"driverSize": "Small",
+							"numExecutors": 2
+						}
+					},
+					{
+						"name": "Silver_Queue_Setup",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Queue_Setup",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Storefront_Registry",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Storefront_Registry",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Telephony_Daily_Scorecard",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait3",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Telephony_Daily_Scorecard",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Silver_Workforce_Roster",
+						"type": "SynapseNotebook",
+						"dependsOn": [
+							{
+								"activity": "Wait3",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebook": {
+								"referenceName": "NB_Silver_Workforce_Roster",
+								"type": "NotebookReference"
+							},
+							"parameters": {
+								"storage_account": {
+									"value": {
+										"value": "@pipeline().parameters.p_storage_account",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"container": {
+									"value": {
+										"value": "@pipeline().parameters.p_container",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"base_folder": {
+									"value": {
+										"value": "@pipeline().parameters.p_base_folder",
+										"type": "Expression"
+									},
+									"type": "string"
+								},
+								"run_id": {
+									"value": {
+										"value": "@coalesce(pipeline().parameters.p_run_id, pipeline().RunId)",
+										"type": "Expression"
+									},
+									"type": "string"
+								}
+							},
+							"snapshot": true,
+							"sparkPool": {
+								"referenceName": "sparkpool01",
+								"type": "BigDataPoolReference"
+							},
+							"executorSize": "Small",
+							"conf": {
+								"spark.dynamicAllocation.enabled": false,
+								"spark.dynamicAllocation.minExecutors": null,
+								"spark.dynamicAllocation.maxExecutors": null
+							},
+							"driverSize": "Small",
+							"numExecutors": null
+						}
+					},
+					{
+						"name": "Wait1",
+						"type": "Wait",
+						"dependsOn": [
+							{
+								"activity": "Silver_Order_Transactions",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Silver_Org_Reporting_Structure",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Silver_Product_Catalog",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"waitTimeInSeconds": 1
+						}
+					},
+					{
+						"name": "Wait2",
+						"type": "Wait",
+						"dependsOn": [
+							{
+								"activity": "Silver_Order_Items_Data",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Silver_Queue_Setup",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Silver_Storefront_Registry",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"waitTimeInSeconds": 1
+						}
+					},
+					{
+						"name": "Wait3",
+						"type": "Wait",
+						"dependsOn": [
+							{
+								"activity": "Silver_Chat_Log",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Silver_Email_Handling_Log",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "Silver_Customer_Registry",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"waitTimeInSeconds": 1
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"p_storage_account": {
+						"type": "string",
+						"defaultValue": "dataengineerteam"
+					},
+					"p_container": {
+						"type": "string",
+						"defaultValue": "workspace"
+					},
+					"p_base_folder": {
+						"type": "string",
+						"defaultValue": "CloudRetailDataLake"
+					},
+					"p_run_id": {
+						"type": "string",
+						"defaultValue": "manual"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_After_Sales_Case_Log')]",
+				"[concat(variables('workspaceId'), '/bigDataPools/sparkpool01')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Chat_Log')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Customer_Registry')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Email_Handling_Log')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Order_Items_Data')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Order_Transactions')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Org_Reporting_Structure')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Product_Catalog')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Queue_Setup')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Storefront_Registry')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Telephony_Daily_Scorecard')]",
+				"[concat(variables('workspaceId'), '/notebooks/NB_Silver_Workforce_Roster')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/RetailSourceDB')]",
 			"type": "Microsoft.Synapse/workspaces/datasets",
 			"apiVersion": "2019-06-01-preview",
 			"properties": {
@@ -524,7 +2537,7 @@
 					"server": "[parameters('RetailSourceDB_properties_typeProperties_server')]",
 					"database": "[parameters('RetailSourceDB_properties_typeProperties_database')]",
 					"encrypt": "mandatory",
-					"trustServerCertificate": false,
+					"trustServerCertificate": true,
 					"authenticationType": "SQL",
 					"userName": "[parameters('RetailSourceDB_properties_typeProperties_userName')]",
 					"password": {
@@ -639,7 +2652,7 @@
 			"properties": {
 				"description": "One time run notebook to enable CDF for bronze tables",
 				"folder": {
-					"name": "01_Bronze"
+					"name": "Archive/bronze_archive"
 				},
 				"nbformat": 4,
 				"nbformat_minor": 2,
@@ -658,33 +2671,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "a9008558-e4b5-421e-97db-9b27f73c4054"
+						"spark.autotune.trackingId": "d27f8638-408b-41ee-a1dd-9d9bbde5f8ed"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -696,7 +2708,7 @@
 							"\n",
 							"#Defining storage account\n",
 							"\n",
-							"STORAGE_ACCOUNT = \"dataengteam\"\n",
+							"STORAGE_ACCOUNT = \"dataengineerteam\"\n",
 							"FILESYSTEM = \"workspace\"\n",
 							"\n",
 							"BASE_PATH = (\n",
@@ -775,7 +2787,7 @@
 			"apiVersion": "2019-06-01-preview",
 			"properties": {
 				"folder": {
-					"name": "01_Bronze"
+					"name": "Archive/bronze_archive"
 				},
 				"nbformat": 4,
 				"nbformat_minor": 2,
@@ -794,33 +2806,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "2d421821-8f51-4b8d-9567-975870ecc597"
+						"spark.autotune.trackingId": "14ed81c8-12a0-4675-8b48-48414e27375b"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 10
 				},
@@ -835,7 +2846,7 @@
 							"from pyspark.sql import functions as F\n",
 							"\n",
 							"# 1. ADLS Gen2 Storage Configuration\n",
-							"STORAGE_ACCOUNT = \"dataengteam\"                  # Storage account name\n",
+							"STORAGE_ACCOUNT = \"dataengineerteam\"                  # Storage account name\n",
 							"FILESYSTEM      = \"workspace\"                    # Root container name\n",
 							"BASE_PATH       = f\"abfss://{FILESYSTEM}@{STORAGE_ACCOUNT}.dfs.core.windows.net/CloudRetailDataLake\"\n",
 							"\n",
@@ -877,7 +2888,7 @@
 			"apiVersion": "2019-06-01-preview",
 			"properties": {
 				"folder": {
-					"name": "01_Bronze"
+					"name": "Archive/bronze_archive"
 				},
 				"nbformat": 4,
 				"nbformat_minor": 2,
@@ -896,33 +2907,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "c019be2f-2733-4d1e-aa99-48b35fd0a954"
+						"spark.autotune.trackingId": "564d8e27-5d2f-4c74-bfab-2f5f8158f38d"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -932,7 +2942,7 @@
 						"source": [
 							"# 1. STORAGE CONFIGURATION\n",
 							"\n",
-							"STORAGE_ACCOUNT = \"dataengteam\"\n",
+							"STORAGE_ACCOUNT = \"dataengineerteam\"\n",
 							"FILESYSTEM = \"workspace\"\n",
 							"\n",
 							"BASE_PATH = (\n",
@@ -949,7 +2959,7 @@
 							"print(\"Bronze:\", BRONZE_PATH)"
 						],
 						"outputs": [],
-						"execution_count": 8
+						"execution_count": 1
 					},
 					{
 						"cell_type": "code",
@@ -977,7 +2987,7 @@
 							"    print(table)"
 						],
 						"outputs": [],
-						"execution_count": 9
+						"execution_count": 2
 					},
 					{
 						"cell_type": "code",
@@ -1002,7 +3012,7 @@
 							"print(f\"Configured mappings: {len(TABLE_MAPPING)}\")"
 						],
 						"outputs": [],
-						"execution_count": 11
+						"execution_count": 3
 					},
 					{
 						"cell_type": "code",
@@ -1079,7 +3089,8 @@
 							"landing_hashed.select(\"_row_hash\").show(5, truncate=False)\n",
 							"bronze_hashed.select(\"_row_hash\").show(5, truncate=False)"
 						],
-						"outputs": []
+						"outputs": [],
+						"execution_count": 4
 					}
 				]
 			},
@@ -1109,7 +3120,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "2c04e28b-bc38-4eb4-9d57-980656115eac"
+						"spark.autotune.trackingId": "5a4cb04e-9403-479e-b910-3c916a836b09"
 					}
 				},
 				"metadata": {
@@ -1123,10 +3134,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -1162,7 +3173,7 @@
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -1476,7 +3487,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "b8c2e3d6-fe1b-4f73-a986-fa01685cae62"
+						"spark.autotune.trackingId": "d965c21b-ec87-4cca-8c67-c19ac589e833"
 					}
 				},
 				"metadata": {
@@ -1484,16 +3495,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -1537,7 +3548,7 @@
 							"    gold_path = os.path.join(base_path, \"gold\", \"Dim_Agent\")\n",
 							"else:\n",
 							"    spark = SparkSession.builder.getOrCreate()\n",
-							"    lake_base = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake\"\n",
+							"    lake_base = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake\"\n",
 							"    silver_roster_path = f\"{lake_base}/silver/workforce_roster\"\n",
 							"    gold_path = f\"{lake_base}/gold/Dim_Agent\"\n",
 							"\n",
@@ -1854,7 +3865,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "528bfba5-288d-4e05-a9a3-ee0baf74eaca"
+						"spark.autotune.trackingId": "3880f507-01f4-4ab3-9f06-bd3fcba36232"
 					}
 				},
 				"metadata": {
@@ -1868,10 +3879,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -1909,7 +3920,7 @@
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -2119,7 +4130,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "33b75765-a447-4a7d-89a8-77de670bd8d1"
+						"spark.autotune.trackingId": "6d3f69cf-20a0-45f8-ba54-9ea2aad7ce92"
 					}
 				},
 				"metadata": {
@@ -2127,16 +4138,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -2202,7 +4213,7 @@
 							"    Channel_Name STRING NOT NULL\n",
 							")\n",
 							"USING DELTA\n",
-							"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Channel'"
+							"LOCATION 'abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Channel'"
 						],
 						"outputs": [],
 						"execution_count": null
@@ -2572,7 +4583,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "4c134b09-c576-4ef3-bb0f-8ab93db7030f"
+						"spark.autotune.trackingId": "cf3adb05-3702-4c4f-a1c0-75343d6554a0"
 					}
 				},
 				"metadata": {
@@ -2586,10 +4597,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -2627,7 +4638,7 @@
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -2843,7 +4854,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "373216e9-8fae-46e9-93d6-f4454e894778"
+						"spark.autotune.trackingId": "56cb9c59-4a0c-4499-8dbc-b87a45dc628a"
 					}
 				},
 				"metadata": {
@@ -2851,16 +4862,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -2936,7 +4947,7 @@
 							"    Signup_Date DATE\n",
 							")\n",
 							"USING DELTA\n",
-							"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Customer'"
+							"LOCATION 'abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Customer'"
 						],
 						"outputs": [],
 						"execution_count": 2
@@ -3293,7 +5304,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "14802150-9ad6-4175-87fc-89a42c1e0e62"
+						"spark.autotune.trackingId": "dbcfa01f-23f6-4112-bea7-85975435f0c0"
 					}
 				},
 				"metadata": {
@@ -3307,10 +5318,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -3369,7 +5380,7 @@
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -3542,7 +5553,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "19f9a74e-5682-4c44-83d2-41a57052dabf"
+						"spark.autotune.trackingId": "b79f78c7-fa00-47d3-aa04-de6e252536e9"
 					}
 				},
 				"metadata": {
@@ -3550,16 +5561,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -3597,7 +5608,7 @@
 							"    )\n",
 							"    spark = configure_spark_with_delta_pip(builder).getOrCreate()\n",
 							"else:\n",
-							"    gold_path = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Date\"\n",
+							"    gold_path = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Date\"\n",
 							"\n",
 							"print(f\"ENV = {ENV} | Target = {gold_path}\")"
 						],
@@ -3764,7 +5775,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "7602cb59-a500-4084-a25b-6b1cb7f38b9f"
+						"spark.autotune.trackingId": "88ed41a9-0562-4b55-8068-1e2a824b8754"
 					}
 				},
 				"metadata": {
@@ -3778,10 +5789,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -3843,7 +5854,7 @@
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -4064,7 +6075,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "f667dcfc-8f6f-457d-9188-90d2793413fa"
+						"spark.autotune.trackingId": "f2c56d79-cb30-472e-8255-0768aca52897"
 					}
 				},
 				"metadata": {
@@ -4072,16 +6083,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -4158,7 +6169,7 @@
 							"    In_Stock BOOLEAN\n",
 							")\n",
 							"USING DELTA\n",
-							"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Product'"
+							"LOCATION 'abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Product'"
 						],
 						"outputs": [],
 						"execution_count": 2
@@ -4540,7 +6551,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "e202fc29-4a32-4798-92d2-abe254970656"
+						"spark.autotune.trackingId": "1d0c59a3-804f-46e8-b491-2a4c7be63be6"
 					}
 				},
 				"metadata": {
@@ -4554,10 +6565,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -4619,7 +6630,7 @@
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -4838,7 +6849,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "36a4387a-5fa2-4472-b17a-183ce3fa7394"
+						"spark.autotune.trackingId": "986a414f-f8e3-4fc2-830f-189452d704af"
 					}
 				},
 				"metadata": {
@@ -4846,16 +6857,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -4937,7 +6948,7 @@
 							"    Close_Cairo STRING\n",
 							")\n",
 							"USING DELTA\n",
-							"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Queue'"
+							"LOCATION 'abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Queue'"
 						],
 						"outputs": [],
 						"execution_count": null
@@ -5341,7 +7352,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "056bd57d-55ce-4d1f-9bea-46ff1db87620"
+						"spark.autotune.trackingId": "09f18ebf-a29a-493a-aff9-ceff6054255f"
 					}
 				},
 				"metadata": {
@@ -5355,10 +7366,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -5420,7 +7431,7 @@
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -5650,7 +7661,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "e23ddf50-4c2c-42e0-854a-7019e5bc4c77"
+						"spark.autotune.trackingId": "66d815e0-d6f3-4808-a281-e4cd81be52f3"
 					}
 				},
 				"metadata": {
@@ -5658,16 +7669,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -5744,7 +7755,7 @@
 							"    Launch_Date DATE\n",
 							")\n",
 							"USING DELTA\n",
-							"LOCATION 'abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Store'"
+							"LOCATION 'abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold/Dim_Store'"
 						],
 						"outputs": [],
 						"execution_count": 2
@@ -6131,7 +8142,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "a4903dbf-1120-4c14-8b5f-440a58dc5caa"
+						"spark.autotune.trackingId": "adca5434-aaa8-4ceb-b5f5-576f1100a81e"
 					}
 				},
 				"metadata": {
@@ -6145,10 +8156,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -6218,7 +8229,7 @@
 							"#     passes its own `run_id`, `storage_account`, `container`, and `base_folder`\n",
 							"#     values into this parameter cell automatically.\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -6629,7 +8640,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "3e347e20-c3bf-472a-bd77-580abef3c56a"
+						"spark.autotune.trackingId": "223673b5-d614-45a8-82cc-62dac4986249"
 					}
 				},
 				"metadata": {
@@ -6637,16 +8648,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -6695,8 +8706,8 @@
 							"    fact_path   = os.path.join(gold_base, \"Fact_Agent_Daily\")\n",
 							"else:\n",
 							"    # Azure Synapse ADLS Gen2 paths\n",
-							"    silver_base = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
-							"    gold_base   = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold\"\n",
+							"    silver_base = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
+							"    gold_base   = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold\"\n",
 							"    fact_path   = f\"{gold_base}/Fact_Agent_Daily\"\n",
 							"\n",
 							"print(f\"Environment: {ENV}\")\n",
@@ -6891,7 +8902,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "2739ec99-48cc-4c23-ba72-855eef12b78e"
+						"spark.autotune.trackingId": "4782ee25-490d-4639-8b4c-2a52e42b4579"
 					}
 				},
 				"metadata": {
@@ -6905,10 +8916,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -6979,7 +8990,7 @@
 							"#   - When triggered by an Azure Synapse / Data Factory pipeline, the pipeline\n",
 							"#     overrides these parameters automatically with its active pipeline run ID.\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -7424,7 +9435,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "160cded3-851b-4d3b-90bc-0e5c1334706d"
+						"spark.autotune.trackingId": "0b6a6332-6ef5-42e7-b926-bfffb758bdf1"
 					}
 				},
 				"metadata": {
@@ -7432,16 +9443,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -7490,8 +9501,8 @@
 							"    fact_path   = os.path.join(gold_base, \"Fact_Email_Event\")\n",
 							"else:\n",
 							"    # Azure Synapse ADLS Gen2 paths\n",
-							"    silver_base = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
-							"    gold_base   = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold\"\n",
+							"    silver_base = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
+							"    gold_base   = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold\"\n",
 							"    fact_path   = f\"{gold_base}/Fact_Email_Event\"\n",
 							"\n",
 							"print(f\"Environment: {ENV}\")\n",
@@ -7753,7 +9764,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "48536737-5ab6-47e0-ab26-0ffb8d18bac3"
+						"spark.autotune.trackingId": "49414ee4-22d2-42b1-818b-d50136b6de4b"
 					}
 				},
 				"metadata": {
@@ -7767,10 +9778,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -7847,7 +9858,7 @@
 							"#   - When triggered by an Azure Synapse / Data Factory pipeline, the pipeline\n",
 							"#     overrides these parameters automatically with its active pipeline run ID.\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -8292,7 +10303,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "197f17d1-0944-4dc1-af9a-8c8bdc64d910"
+						"spark.autotune.trackingId": "55152bf5-41fe-4d25-b927-84f89917372e"
 					}
 				},
 				"metadata": {
@@ -8300,16 +10311,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -8344,7 +10355,7 @@
 						},
 						"source": [
 							"# PARAMETERS\n",
-							"STORAGE_ACCOUNT = \"dataengteam\"\n",
+							"STORAGE_ACCOUNT = \"dataengineerteam\"\n",
 							"CONTAINER       = \"workspace\"\n",
 							"ROOT_FOLDER     = \"CloudRetailDataLake\"\n",
 							"EXPORT_FOR_DEDICATED = False     # True only if you load a Dedicated SQL Pool"
@@ -8682,7 +10693,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "c51f3833-6dc9-455d-b38b-ac9e49ed7583"
+						"spark.autotune.trackingId": "961eefa4-cef0-4aa6-bce0-c1d33eb402b6"
 					}
 				},
 				"metadata": {
@@ -8696,10 +10707,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -8770,7 +10781,7 @@
 							"#   - When triggered by an Azure Synapse / Data Factory pipeline, the pipeline\n",
 							"#     overrides these parameters automatically with its active pipeline run ID.\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -9274,7 +11285,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "e3536290-0c12-4c72-8c4a-3285e5348bfa"
+						"spark.autotune.trackingId": "36374e01-252a-451c-b3bb-b7c4ac2f1d28"
 					}
 				},
 				"metadata": {
@@ -9282,16 +11293,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -9340,8 +11351,8 @@
 							"    fact_path   = os.path.join(gold_base, \"Fact_Support_Case\")\n",
 							"else:\n",
 							"    # Azure Synapse ADLS Gen2 paths (Spark & Delta extensions are pre-configured)\n",
-							"    silver_base = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
-							"    gold_base   = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/gold\"\n",
+							"    silver_base = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
+							"    gold_base   = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/gold\"\n",
 							"    fact_path   = f\"{gold_base}/Fact_Support_Case\"\n",
 							"\n",
 							"print(f\"Environment: {ENV}\")\n",
@@ -9603,7 +11614,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "aaf4a6f7-2ad9-4e67-a643-4e84d3b41251"
+						"spark.autotune.trackingId": "cb9f948f-ee79-485d-b1e2-a127219c1f91"
 					}
 				},
 				"metadata": {
@@ -9617,10 +11628,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -9647,24 +11658,13 @@
 							""
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 1
 					},
 					{
 						"cell_type": "code",
 						"source": [
 							"# 02 INCREMENTAL SILVER CDF READER\n",
 							"\n",
-							"def read_silver_cdf(\n",
-							"    silver_table: str,\n",
-							"    gold_table: str,\n",
-							"    temp_view: str,\n",
-							"    silver_folder: str = \"silver\",\n",
-							"    gold_folder: str = \"gold\",\n",
-							"    storage_account: str = \"dataengteam\",\n",
-							"    container: str = \"workspace\",\n",
-							"    base_folder: str = \"CloudRetailDataLake\",\n",
-							"    exit_if_empty: bool = True\n",
-							") -> int:\n",
 							"\n",
 							"    \"\"\"\n",
 							"    Reads incremental row-level changes from a Silver Delta table using Delta\n",
@@ -9737,7 +11737,7 @@
 							"    temp_view: str,\n",
 							"    silver_folder: str = \"silver\",\n",
 							"    gold_folder: str = \"gold\",\n",
-							"    storage_account: str = \"dataengteam\",\n",
+							"    storage_account: str = \"dataengineerteam\",\n",
 							"    container: str = \"workspace\",\n",
 							"    base_folder: str = \"CloudRetailDataLake\",\n",
 							"    exit_if_empty: bool = True\n",
@@ -9842,7 +11842,7 @@
 							"    return silver_latest_version"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 2
 					},
 					{
 						"cell_type": "code",
@@ -9893,7 +11893,7 @@
 							"        print(f\"Updated gold_watermark: ({gold_table}, {silver_table}) -> version {version}\")"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 3
 					},
 					{
 						"cell_type": "code",
@@ -9912,7 +11912,7 @@
 							"    unknown_row: dict = None,\n",
 							"    delete_on_source_delete: bool = False,\n",
 							"    gold_folder: str = \"gold\",\n",
-							"    storage_account: str = \"dataengteam\",\n",
+							"    storage_account: str = \"dataengineerteam\",\n",
 							"    container: str = \"workspace\",\n",
 							"    base_folder: str = \"CloudRetailDataLake\"\n",
 							"):\n",
@@ -10133,7 +12133,7 @@
 							"        staged_df.unpersist()"
 						],
 						"outputs": [],
-						"execution_count": null
+						"execution_count": 4
 					},
 					{
 						"cell_type": "code",
@@ -10156,7 +12156,7 @@
 							"    effective_end_col: str = \"Effective_End_Date\",\n",
 							"    is_current_col: str = \"Is_Current\",\n",
 							"    gold_folder: str = \"gold\",\n",
-							"    storage_account: str = \"dataengteam\",\n",
+							"    storage_account: str = \"dataengineerteam\",\n",
 							"    container: str = \"workspace\",\n",
 							"    base_folder: str = \"CloudRetailDataLake\"\n",
 							"):\n",
@@ -10454,60 +12454,7 @@
 							"        staged_df.unpersist()"
 						],
 						"outputs": [],
-						"execution_count": null
-					},
-					{
-						"cell_type": "code",
-						"metadata": {
-							"run_control": {
-								"frozen": true
-							},
-							"editable": false,
-							"microsoft": {
-								"language": "sparksql"
-							},
-							"collapsed": false
-						},
-						"source": [
-							"%%sql\n",
-							"\n",
-							"SELECT\n",
-							"    table_name,\n",
-							"    last_processed_version,\n",
-							"    updated_at\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/control/silver_watermark`\n",
-							"ORDER BY table_name;"
-						],
-						"outputs": [],
-						"execution_count": 1
-					},
-					{
-						"cell_type": "code",
-						"metadata": {
-							"microsoft": {
-								"language": "sparksql"
-							},
-							"editable": false,
-							"run_control": {
-								"frozen": true
-							}
-						},
-						"source": [
-							"%%sql\n",
-							"\n",
-							"SELECT\n",
-							"    version,\n",
-							"    timestamp,\n",
-							"    operation,\n",
-							"    operationMetrics.numTargetRowsInserted AS inserted,\n",
-							"    operationMetrics.numTargetRowsUpdated  AS updated,\n",
-							"    operationMetrics.numTargetRowsDeleted  AS deleted\n",
-							"FROM (\n",
-							"    DESCRIBE HISTORY delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver/product_catalog`)\n",
-							"ORDER BY version;"
-						],
-						"outputs": [],
-						"execution_count": 3
+						"execution_count": 5
 					}
 				]
 			},
@@ -10537,7 +12484,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "b5bca099-f1b1-4520-a4e5-11c341798788"
+						"spark.autotune.trackingId": "31d4f425-9d91-415d-8446-a0103753a7c8"
 					}
 				},
 				"metadata": {
@@ -10551,10 +12498,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -10599,7 +12546,7 @@
 							"#   - When triggered by an Azure Synapse / Data Factory pipeline, the pipeline\n",
 							"#     overrides these parameters automatically with its active pipeline run ID.\n",
 							"run_id = datetime.now(timezone.utc).strftime(\"manual_%Y%m%d_%H%M%S\")\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -11115,7 +13062,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "74c3335d-057e-4c28-93fe-fbb0ab9930ea"
+						"spark.autotune.trackingId": "280bb263-fc40-45b0-b384-fc82a90550e7"
 					}
 				},
 				"metadata": {
@@ -11123,16 +13070,16 @@
 					"enableDebugMode": false,
 					"kernelspec": {
 						"name": "synapse_pyspark",
-						"display_name": "python"
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -11166,7 +13113,7 @@
 						},
 						"source": [
 							"# PARAMETERS\n",
-							"STORAGE_ACCOUNT = \"dataengteam\"\n",
+							"STORAGE_ACCOUNT = \"dataengineerteam\"\n",
 							"CONTAINER       = \"workspace\"\n",
 							"ROOT_FOLDER     = \"CloudRetailDataLake\"\n",
 							"EXPORT_FOR_DEDICATED = False     # True only if you load a Dedicated SQL Pool"
@@ -11499,33 +13446,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "830aa979-7b02-4161-a1f2-12edb880717b"
+						"spark.autotune.trackingId": "3b668b0b-4cf2-4e72-9724-eb52b884d3eb"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -11545,7 +13491,7 @@
 							"#parameters\n",
 							"\n",
 							"run_id = \"cbcf38ec-786b-49ca-a032-9eb2da6bf823\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"\n",
@@ -11581,7 +13527,7 @@
 							"spark.sql(\"CREATE DATABASE IF NOT EXISTS bronze\")"
 						],
 						"outputs": [],
-						"execution_count": 9
+						"execution_count": 3
 					},
 					{
 						"cell_type": "code",
@@ -11681,7 +13627,7 @@
 							"        print(f\"Completed soft-delete check for bronze.{table_name}\")"
 						],
 						"outputs": [],
-						"execution_count": 11
+						"execution_count": 4
 					}
 				]
 			},
@@ -11712,33 +13658,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "9034a890-d4ad-4d23-b42e-546a6df00645"
+						"spark.autotune.trackingId": "acd68432-f872-4a13-b01d-88ec9b33c616"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -11754,12 +13699,12 @@
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
 							"silver_folder = \"silver\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\""
 						],
 						"outputs": [],
-						"execution_count": 6
+						"execution_count": 1
 					},
 					{
 						"cell_type": "code",
@@ -11768,7 +13713,7 @@
 							"%run Utils/NB_Silver_Utils"
 						],
 						"outputs": [],
-						"execution_count": 7
+						"execution_count": 2
 					},
 					{
 						"cell_type": "code",
@@ -11783,7 +13728,7 @@
 							")"
 						],
 						"outputs": [],
-						"execution_count": 8
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -11908,7 +13853,7 @@
 							"WHERE _change_type != 'update_preimage';"
 						],
 						"outputs": [],
-						"execution_count": 9
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12017,7 +13962,7 @@
 							"FROM Silver_After_Sales_Case_Log_Standardized;"
 						],
 						"outputs": [],
-						"execution_count": 10
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12080,7 +14025,7 @@
 							"   OR case_id IS NULL;"
 						],
 						"outputs": [],
-						"execution_count": 11
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12204,7 +14149,7 @@
 							"FROM Silver_After_Sales_Case_Log_Deduplicated;"
 						],
 						"outputs": [],
-						"execution_count": 12
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12239,7 +14184,7 @@
 							")"
 						],
 						"outputs": [],
-						"execution_count": 14
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12261,7 +14206,8 @@
 							"GROUP BY Reject_Reason\n",
 							"ORDER BY row_count DESC;"
 						],
-						"outputs": []
+						"outputs": [],
+						"execution_count": null
 					}
 				]
 			},
@@ -12292,33 +14238,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "78a24fe6-72d2-4270-9604-d140c815499c"
+						"spark.autotune.trackingId": "89fc490a-27fd-45a3-99dd-0feffc831bc5"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -12333,12 +14278,12 @@
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
 							"silver_folder = \"silver\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\""
 						],
 						"outputs": [],
-						"execution_count": 32
+						"execution_count": 1
 					},
 					{
 						"cell_type": "code",
@@ -12351,7 +14296,7 @@
 							""
 						],
 						"outputs": [],
-						"execution_count": 33
+						"execution_count": 2
 					},
 					{
 						"cell_type": "code",
@@ -12368,7 +14313,7 @@
 							")"
 						],
 						"outputs": [],
-						"execution_count": 34
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12482,7 +14427,7 @@
 							"WHERE rn = 1 OR Chat_ID IS NULL;"
 						],
 						"outputs": [],
-						"execution_count": 35
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12501,7 +14446,7 @@
 							")"
 						],
 						"outputs": [],
-						"execution_count": 36
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12552,33 +14497,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "5647fe3f-9c58-4877-984d-4ba4328456e6"
+						"spark.autotune.trackingId": "cb9a3b65-1925-4a99-883d-e0ab1e3102d7"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -12593,12 +14537,12 @@
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
 							"silver_folder = \"silver\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\""
 						],
 						"outputs": [],
-						"execution_count": 6
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -12793,24 +14737,24 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "07104520-f5a9-45aa-a20f-5516162ee956"
+						"spark.autotune.trackingId": "a2b07782-c773-41bc-9ea6-e9fb869c666c"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
 					"enableDebugMode": false,
 					"kernelspec": {
-						"name": "synapse_sparksql",
-						"display_name": "sql"
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
 					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -12832,7 +14776,7 @@
 							"CREATE OR REPLACE TEMP VIEW Bronze_Customer_Registry AS\n",
 							"\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/customer_registry`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/customer_registry`;"
 						],
 						"outputs": [],
 						"execution_count": 15
@@ -13027,15 +14971,16 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "ed3c515e-3736-45cf-99d1-70006f9d12fe"
+						"spark.autotune.trackingId": "c726344d-5a31-4ef9-b89a-7ec625202b3d"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
@@ -13046,14 +14991,12 @@
 						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -13067,13 +15010,13 @@
 						},
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"silver_folder = \"silver\""
 						],
 						"outputs": [],
-						"execution_count": 3
+						"execution_count": 1
 					},
 					{
 						"cell_type": "code",
@@ -13081,7 +15024,7 @@
 							"%run Utils/NB_Silver_Utils"
 						],
 						"outputs": [],
-						"execution_count": 4
+						"execution_count": 8
 					},
 					{
 						"cell_type": "code",
@@ -13540,33 +15483,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "d95524eb-3e65-4ac3-9501-ea609f663b3a"
+						"spark.autotune.trackingId": "84aaa8ed-a5e3-40c5-9fab-21a94907549a"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -13580,7 +15522,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Email_Handling_Log AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/email_handling_log`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/email_handling_log`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -14298,33 +16240,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "aab49670-78d7-40e9-9f16-7478356d73bf"
+						"spark.autotune.trackingId": "46fe492f-45a4-4a24-811f-2798b218faad"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -14339,7 +16280,7 @@
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
 							"silver_folder = \"silver\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\""
 						],
@@ -14592,33 +16533,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "1644f02a-a384-451c-b7d7-9fe0f0508f36"
+						"spark.autotune.trackingId": "d7eab92e-69b3-4f31-9c6a-1da86fc2fcd8"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -14632,7 +16572,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Order_Items_Data AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/order_items_data`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/order_items_data`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -14837,33 +16777,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "508c6184-986a-4595-83ff-3ccef25b361c"
+						"spark.autotune.trackingId": "a58f81c0-67b8-4fba-9a24-10f3d7d66745"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -14877,7 +16816,7 @@
 						},
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"silver_folder = \"silver\""
@@ -15208,33 +17147,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "8b4bf0ef-5605-4a73-914c-dbe48879b758"
+						"spark.autotune.trackingId": "0e853bb6-2e3b-4767-bc2a-42f7e6a02fed"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -15250,7 +17188,7 @@
 							"CREATE OR REPLACE TEMP VIEW Bronze_Order_Transactions AS\n",
 							"\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/order_transactions`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/order_transactions`;"
 						],
 						"outputs": [],
 						"execution_count": 10
@@ -15608,33 +17546,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "b458c887-745f-44a4-90f7-87fa18c412c6"
+						"spark.autotune.trackingId": "2bba3e90-9324-4b73-bddd-14aa9dc5e553"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -15648,7 +17585,7 @@
 						},
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"silver_folder = \"silver\""
@@ -15871,33 +17808,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "ca21c3d0-7a09-4412-8934-59c6e68573e1"
+						"spark.autotune.trackingId": "409eaa59-a422-4e91-a4a3-fce1f494536b"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -15911,7 +17847,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Org_Reporting_Structure AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/org_reporting_structure`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/org_reporting_structure`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -16064,33 +18000,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "108f8b05-967b-4889-aa95-2090810396c5"
+						"spark.autotune.trackingId": "361ed9c7-4456-4a71-9e00-1b773e96586a"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
-						"nodeCount": 3,
+						"nodeCount": 12,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -16104,13 +18039,13 @@
 						},
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"silver_folder = \"silver\""
 						],
 						"outputs": [],
-						"execution_count": 1
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -16118,7 +18053,7 @@
 							"%run Utils/NB_Silver_Utils"
 						],
 						"outputs": [],
-						"execution_count": 2
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -16133,7 +18068,7 @@
 							")"
 						],
 						"outputs": [],
-						"execution_count": 3
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -16256,7 +18191,7 @@
 							"FROM Standardized;"
 						],
 						"outputs": [],
-						"execution_count": 4
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -16306,7 +18241,7 @@
 							"WHERE rn = 1 OR product_id IS NULL;"
 						],
 						"outputs": [],
-						"execution_count": 5
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -16390,7 +18325,7 @@
 							"FROM Silver_Product_Catalog_Deduplicated;"
 						],
 						"outputs": [],
-						"execution_count": 6
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -16411,7 +18346,7 @@
 							")"
 						],
 						"outputs": [],
-						"execution_count": 7
+						"execution_count": null
 					}
 				]
 			},
@@ -16442,33 +18377,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "58d5d527-15c0-46b6-8388-537c4ed7a0c7"
+						"spark.autotune.trackingId": "f5ffd060-cb81-42f0-9b24-61fced405bcf"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -16482,7 +18416,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Product_Catalog AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/product_catalog`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/product_catalog`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -16973,33 +18907,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "5374da9a-8fe2-4983-bd22-a6d307045e0a"
+						"spark.autotune.trackingId": "fdc7e395-5d9a-4647-84b6-409bd3605dfe"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -17007,8 +18940,8 @@
 					{
 						"cell_type": "code",
 						"source": [
-							"base_silver     = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
-							"base_quarantine = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine\"\n",
+							"base_silver     = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
+							"base_quarantine = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/quarantine\"\n",
 							"\n",
 							"# ==========================================================\n",
 							"# 1. Clean & Quarantine: order_transactions\n",
@@ -17120,33 +19053,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "9e699a59-1602-457c-a4bc-06190ec94d52"
+						"spark.autotune.trackingId": "f74c4f66-82be-4c14-850e-033df368029b"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -17154,8 +19086,8 @@
 					{
 						"cell_type": "code",
 						"source": [
-							"base_silver     = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
-							"base_quarantine = \"abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/quarantine\"\n",
+							"base_silver     = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/silver\"\n",
+							"base_quarantine = \"abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/quarantine\"\n",
 							"\n",
 							"def restore_from_quarantine(tbl, restore_where_sql):\n",
 							"    s_path = f\"{base_silver}/{tbl}\"\n",
@@ -17260,33 +19192,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "b8c4fdf9-cd3a-4310-94d7-42959e22094b"
+						"spark.autotune.trackingId": "34c47e59-89a0-4287-a726-7dbb9acf3c10"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -17300,7 +19231,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Queue_Setup AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/queue_setup`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/queue_setup`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -17821,33 +19752,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "aef78dad-e329-4cd6-a10c-405d7b93a6dc"
+						"spark.autotune.trackingId": "cc08d451-b9f3-4a00-97d5-706b95d6c8dc"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -17861,7 +19791,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Queue_Setup AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/queue_setup`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/queue_setup`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -18382,33 +20312,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "4072650a-fee2-4ab5-b4e9-65680a2ae036"
+						"spark.autotune.trackingId": "98274bb8-afe1-43e1-9fae-f9ef2bbfe897"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -18422,7 +20351,7 @@
 						},
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"silver_folder = \"silver\""
@@ -18734,33 +20663,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "21861cff-365f-41eb-b4cf-5afda96241a2"
+						"spark.autotune.trackingId": "482bbbd6-bf97-4bd7-9947-df501ba10862"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -18774,7 +20702,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Storefront_Registry AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/storefront_registry`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/storefront_registry`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -18982,33 +20910,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "17cfe67d-cc46-46bd-b36d-5f3af36c7134"
+						"spark.autotune.trackingId": "bca0fe1f-4a28-4a2b-a1dc-11ff9556aa5d"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -19022,7 +20949,7 @@
 						},
 						"source": [
 							"run_id = \"default_interactive_run\"\n",
-							"storage_account = \"dataengteam\"\n",
+							"storage_account = \"dataengineerteam\"\n",
 							"container = \"workspace\"\n",
 							"base_folder = \"CloudRetailDataLake\"\n",
 							"silver_folder = \"silver\""
@@ -19337,33 +21264,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "6e8f8634-8ed9-45ff-9b79-5b2153c31e87"
+						"spark.autotune.trackingId": "140595b2-59ff-49d4-9d04-44a23bc5a728"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -19377,7 +21303,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Telephony_Daily_Scorecard AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/telephony_daily_scorecard`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/telephony_daily_scorecard`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -19643,33 +21569,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "8e1871d9-3ee3-4ffb-b496-ec60f1f3ca3d"
+						"spark.autotune.trackingId": "67bcb3a6-11a8-49bd-bcd9-ca07322ac1d0"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -19698,7 +21623,8 @@
 							"    True  # True = recursive delete (removes all subfolders and files inside /silver)\n",
 							")"
 						],
-						"outputs": []
+						"outputs": [],
+						"execution_count": null
 					},
 					{
 						"cell_type": "markdown",
@@ -19723,7 +21649,7 @@
 							"    table_name: str,\n",
 							"    temp_view: str,\n",
 							"    silver_folder: str = \"silver\",\n",
-							"    storage_account: str = \"dataengteam\",\n",
+							"    storage_account: str = \"dataengineerteam\",\n",
 							"    container: str = \"workspace\",\n",
 							"    base_folder: str = \"CloudRetailDataLake\"\n",
 							"    ) -> int:\n",
@@ -19772,13 +21698,14 @@
 							"    start_version = last_version + 1\n",
 							"    print(f\"Reading CDF for bronze.{table_name}: versions {start_version} -> {latest_version}\")\n",
 							"\n",
-							"    cdf_df = (\n",
+							"   cdf_df = (\n",
 							"        spark.read.format(\"delta\")\n",
 							"        .option(\"readChangeFeed\", \"true\")\n",
 							"        .option(\"startingVersion\", start_version)\n",
 							"        .option(\"endingVersion\", latest_version)\n",
 							"        .load(bronze_path)\n",
-							"        .filter(F.col(\"_change_type\").isin(\"insert\", \"update_postimage\"))\n",
+							"        .filter(F.col(\"_change_type\").isin(\"insert\", \"update_postimage\", \"delete\"))\n",
+							"        .withColumn(\"_is_deleted\", F.col(\"_change_type\") == F.lit(\"delete\"))\n",
 							"    )\n",
 							"\n",
 							"    # Guard against metadata-only Bronze commits (e.g., OPTIMIZE or TBLPROPERTIES) with 0 row changes\n",
@@ -19792,7 +21719,7 @@
 							"    return latest_version"
 						],
 						"outputs": [],
-						"execution_count": 7
+						"execution_count": 1
 					},
 					{
 						"cell_type": "markdown",
@@ -19818,7 +21745,7 @@
 							"    run_id: str,\n",
 							"    quarantine_condition: str = None,\n",
 							"    silver_folder: str = \"silver_test\",\n",
-							"    storage_account: str = \"dataengteam\",\n",
+							"    storage_account: str = \"dataengineerteam\",\n",
 							"    container: str = \"workspace\",\n",
 							"    base_folder: str = \"CloudRetailDataLake\"\n",
 							"):\n",
@@ -19966,7 +21893,7 @@
 							"        staged_df.unpersist()"
 						],
 						"outputs": [],
-						"execution_count": 8
+						"execution_count": 2
 					}
 				]
 			},
@@ -19997,33 +21924,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "4b629aa8-86fd-4ce7-817c-21667f42ee9a"
+						"spark.autotune.trackingId": "d0af5fd1-749d-4e64-90c7-5179ede75a71"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -20037,7 +21963,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Workforce_Roster AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/workforce_roster`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/workforce_roster`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -20664,33 +22590,32 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "e629e016-76fd-4882-9d89-6b10fc7db1cc"
+						"spark.autotune.trackingId": "14b14c99-1130-499a-985e-6ce861f45b26"
 					}
 				},
 				"metadata": {
 					"saveOutput": true,
-					"synapse_widget": {
-						"version": "0.1"
-					},
 					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
 					"language_info": {
 						"name": "sql"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
-							"authResource": "https://dev.azuresynapse.net",
-							"authHeader": null
+							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28,
-						"extraHeader": null
+						"memory": 28
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -20704,7 +22629,7 @@
 							"-- 01 Load Bronze Delta table into Temp View\n",
 							"CREATE OR REPLACE TEMP VIEW Bronze_Workforce_Roster AS\n",
 							"SELECT *\n",
-							"FROM delta.`abfss://workspace@dataengteam.dfs.core.windows.net/CloudRetailDataLake/bronze/workforce_roster`;"
+							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/workforce_roster`;"
 						],
 						"outputs": [],
 						"execution_count": 1
@@ -21317,7 +23242,7 @@
 				},
 				"autoScale": {
 					"enabled": false,
-					"maxNodeCount": 10,
+					"maxNodeCount": 3,
 					"minNodeCount": 3
 				},
 				"nodeCount": 3,
