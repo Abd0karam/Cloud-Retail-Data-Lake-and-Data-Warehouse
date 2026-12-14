@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "67bcb3a6-11a8-49bd-bcd9-ca07322ac1d0"
+				"spark.autotune.trackingId": "e710ca4a-614d-4bae-aad4-a2ba53125193"
 			}
 		},
 		"metadata": {
@@ -104,8 +104,7 @@
 					"    storage_account: str = \"dataengineerteam\",\n",
 					"    container: str = \"workspace\",\n",
 					"    base_folder: str = \"CloudRetailDataLake\"\n",
-					"    ) -> int:\n",
-					"\n",
+					") -> int:\n",
 					"\n",
 					"    # 01 CONSTRUCT PATHS\n",
 					"    base_abfss = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
@@ -144,13 +143,13 @@
 					"    if latest_version <= last_version:\n",
 					"        msg = f\"No new Bronze commits for {table_name} (at version {latest_version}). Skipping.\"\n",
 					"        print(msg)\n",
-					"        mssparkutils.notebook.exit(msg) #exit notebook if nothing new\n",
+					"        mssparkutils.notebook.exit(msg)  # exit notebook if nothing new\n",
 					"\n",
 					"    # 06 READ ONLY NEW ROW LEVEL CHANGES USING CDF DIRECTLY FROM ADLS PATH\n",
 					"    start_version = last_version + 1\n",
 					"    print(f\"Reading CDF for bronze.{table_name}: versions {start_version} -> {latest_version}\")\n",
 					"\n",
-					"   cdf_df = (\n",
+					"    cdf_df = (\n",
 					"        spark.read.format(\"delta\")\n",
 					"        .option(\"readChangeFeed\", \"true\")\n",
 					"        .option(\"startingVersion\", start_version)\n",
@@ -170,7 +169,7 @@
 					"    cdf_df.createOrReplaceTempView(temp_view)\n",
 					"    return latest_version"
 				],
-				"execution_count": 1
+				"execution_count": null
 			},
 			{
 				"cell_type": "markdown",
@@ -343,7 +342,7 @@
 					"        # in the Synapse pipeline have full executor RAM available.\n",
 					"        staged_df.unpersist()"
 				],
-				"execution_count": 2
+				"execution_count": null
 			}
 		]
 	}
