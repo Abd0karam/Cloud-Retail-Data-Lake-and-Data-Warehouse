@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "fb8d342a-4c3d-4686-893f-5d081d9912c6"
+				"spark.autotune.trackingId": "921469d0-8af0-4606-8efa-b80ca27096a1"
 			}
 		},
 		"metadata": {
@@ -45,8 +45,8 @@
 				},
 				"sparkVersion": "3.5",
 				"nodeCount": 3,
-				"cores": 4,
-				"memory": 28,
+				"cores": 16,
+				"memory": 112,
 				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
@@ -66,14 +66,14 @@
 					"base_folder = \"CloudRetailDataLake\"\n",
 					"silver_folder = \"silver\""
 				],
-				"execution_count": 1
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
 				"source": [
 					"%run Utils/NB_Silver_Utils"
 				],
-				"execution_count": 2
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -87,7 +87,7 @@
 					"    base_folder=base_folder\n",
 					")"
 				],
-				"execution_count": 3
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -209,7 +209,7 @@
 					"    _commit_timestamp\n",
 					"FROM Standardized;"
 				],
-				"execution_count": 4
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -258,7 +258,7 @@
 					"FROM RankedProducts\n",
 					"WHERE rn = 1 OR product_id IS NULL;"
 				],
-				"execution_count": 5
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -341,7 +341,7 @@
 					"\n",
 					"FROM Silver_Product_Catalog_Deduplicated;"
 				],
-				"execution_count": 6
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -361,7 +361,7 @@
 					"    base_folder=base_folder,\n",
 					")"
 				],
-				"execution_count": 7
+				"execution_count": null
 			}
 		]
 	}
