@@ -22,10 +22,10 @@
 						"partitionOption": "None"
 					},
 					"dataset": {
-						"referenceName": "RetailSoureDB",
+						"referenceName": "RetailSourceDB",
 						"type": "DatasetReference",
 						"parameters": {
-							"TableName": "watermark_config"
+							"TableName": "Customer_Registry"
 						}
 					},
 					"firstRowOnly": false
@@ -64,15 +64,24 @@
 							"type": "string"
 						},
 						"storage_account": {
-							"value": "@pipeline().parameters.p_storage_account",
+							"value": {
+								"value": "@pipeline().parameters.p_storage_account",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"container": {
-							"value": "@pipeline().parameters.p_container",
+							"value": {
+								"value": "@pipeline().parameters.p_container",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"base_folder": {
-							"value": "@pipeline().parameters.p_base_folder",
+							"value": {
+								"value": "@pipeline().parameters.p_base_folder",
+								"type": "Expression"
+							},
 							"type": "string"
 						},
 						"tables_json": {

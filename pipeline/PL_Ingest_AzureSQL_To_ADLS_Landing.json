@@ -137,13 +137,10 @@
 							},
 							"inputs": [
 								{
-									"referenceName": "RetailSoureDB",
+									"referenceName": "RetailSourceDB",
 									"type": "DatasetReference",
 									"parameters": {
-										"TableName": {
-											"value": "@item().table_name",
-											"type": "Expression"
-										}
+										"TableName": "Customer_Registry"
 									}
 								}
 							],
@@ -188,10 +185,10 @@
 						"partitionOption": "None"
 					},
 					"dataset": {
-						"referenceName": "RetailSoureDB",
+						"referenceName": "RetailSourceDB",
 						"type": "DatasetReference",
 						"parameters": {
-							"TableName": "watermark_config"
+							"TableName": "Customer_Registry"
 						}
 					},
 					"firstRowOnly": false
