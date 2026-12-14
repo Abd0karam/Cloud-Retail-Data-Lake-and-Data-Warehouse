@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "34c47e59-89a0-4287-a726-7dbb9acf3c10"
+				"spark.autotune.trackingId": "0d4b4959-47db-43d4-9913-7898bad93142"
 			}
 		},
 		"metadata": {
@@ -61,7 +61,7 @@
 					"-- 01 Load Bronze Delta table into Temp View\n",
 					"CREATE OR REPLACE TEMP VIEW Bronze_Queue_Setup AS\n",
 					"SELECT *\n",
-					"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/queue_setup`;"
+					"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/Queue_Setup`;"
 				],
 				"execution_count": 1
 			},
