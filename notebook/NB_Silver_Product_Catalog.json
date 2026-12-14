@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "921469d0-8af0-4606-8efa-b80ca27096a1"
+				"spark.autotune.trackingId": "361ed9c7-4456-4a71-9e00-1b773e96586a"
 			}
 		},
 		"metadata": {
@@ -44,9 +44,9 @@
 					"authResource": "https://dev.azuresynapse.net"
 				},
 				"sparkVersion": "3.5",
-				"nodeCount": 3,
-				"cores": 16,
-				"memory": 112,
+				"nodeCount": 12,
+				"cores": 4,
+				"memory": 28,
 				"automaticScaleJobs": false
 			},
 			"sessionKeepAliveTimeout": 30
