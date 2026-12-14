@@ -1,5 +1,5 @@
 {
-	"name": "NB_Silver_Utils",
+	"name": "NB_Silver_Utils_Utilities",
 	"properties": {
 		"folder": {
 			"name": "Utils"
@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "c99cdd7f-304e-40d5-b74a-2dbebb41e1d6"
+				"spark.autotune.trackingId": "72a2643d-f46f-464b-8be9-282d271cbe16"
 			}
 		},
 		"metadata": {
@@ -35,10 +35,10 @@
 				"name": "python"
 			},
 			"a365ComputeOptions": {
-				"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
+				"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
 				"name": "sparkpool01",
 				"type": "Spark",
-				"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+				"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 				"auth": {
 					"type": "AAD",
 					"authResource": "https://dev.azuresynapse.net"

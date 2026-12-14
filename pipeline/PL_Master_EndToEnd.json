@@ -25,8 +25,14 @@
 							"value": "@pipeline().parameters.p_storage_account",
 							"type": "Expression"
 						},
-						"p_container": "@pipeline().parameters.p_container",
-						"p_base_folder": "@pipeline().parameters.p_base_folder"
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						}
 					}
 				}
 			},
@@ -56,12 +62,18 @@
 							"value": "@pipeline().RunId",
 							"type": "Expression"
 						},
-						"p_container": "@pipeline().parameters.p_container",
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
 						"p_storage_account": {
 							"value": "@pipeline().parameters.p_storage_account",
 							"type": "Expression"
 						},
-						"p_base_folder": "@pipeline().parameters.p_base_folder"
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						}
 					}
 				}
 			},
@@ -91,8 +103,14 @@
 							"value": "@pipeline().parameters.p_storage_account",
 							"type": "Expression"
 						},
-						"p_container": "@pipeline().parameters.p_container",
-						"p_base_folder": "@pipeline().parameters.p_base_folder",
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						},
 						"p_run_id": {
 							"value": "@pipeline().RunId",
 							"type": "Expression"
@@ -126,8 +144,14 @@
 							"value": "@pipeline().parameters.p_storage_account",
 							"type": "Expression"
 						},
-						"p_container": "@pipeline().parameters.p_container",
-						"p_base_folder": "@pipeline().parameters.p_base_folder",
+						"p_container": {
+							"value": "@pipeline().parameters.p_container",
+							"type": "Expression"
+						},
+						"p_base_folder": {
+							"value": "@pipeline().parameters.p_base_folder",
+							"type": "Expression"
+						},
 						"p_run_id": {
 							"value": "@pipeline().RunId",
 							"type": "Expression"
@@ -143,7 +167,7 @@
 			},
 			"p_storage_account": {
 				"type": "string",
-				"defaultValue": "dataengineerteam"
+				"defaultValue": "dataengteam"
 			},
 			"p_container": {
 				"type": "string",
