@@ -16777,7 +16777,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "a58f81c0-67b8-4fba-9a24-10f3d7d66745"
+						"spark.autotune.trackingId": "df3a0dbf-b799-486d-aad5-38ce012199ca"
 					}
 				},
 				"metadata": {
@@ -21569,7 +21569,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "67bcb3a6-11a8-49bd-bcd9-ca07322ac1d0"
+						"spark.autotune.trackingId": "e762c305-c0a0-4dbb-9163-deb9df1859a5"
 					}
 				},
 				"metadata": {
@@ -21594,7 +21594,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -21641,6 +21642,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"from pyspark.sql import functions as F\n",
 							"from delta.tables import DeltaTable\n",
@@ -21652,8 +21654,7 @@
 							"    storage_account: str = \"dataengineerteam\",\n",
 							"    container: str = \"workspace\",\n",
 							"    base_folder: str = \"CloudRetailDataLake\"\n",
-							"    ) -> int:\n",
-							"\n",
+							") -> int:\n",
 							"\n",
 							"    # 01 CONSTRUCT PATHS\n",
 							"    base_abfss = f\"abfss://{container}@{storage_account}.dfs.core.windows.net/{base_folder}\"\n",
@@ -21692,13 +21693,13 @@
 							"    if latest_version <= last_version:\n",
 							"        msg = f\"No new Bronze commits for {table_name} (at version {latest_version}). Skipping.\"\n",
 							"        print(msg)\n",
-							"        mssparkutils.notebook.exit(msg) #exit notebook if nothing new\n",
+							"        mssparkutils.notebook.exit(msg)  # exit notebook if nothing new\n",
 							"\n",
 							"    # 06 READ ONLY NEW ROW LEVEL CHANGES USING CDF DIRECTLY FROM ADLS PATH\n",
 							"    start_version = last_version + 1\n",
 							"    print(f\"Reading CDF for bronze.{table_name}: versions {start_version} -> {latest_version}\")\n",
 							"\n",
-							"   cdf_df = (\n",
+							"    cdf_df = (\n",
 							"        spark.read.format(\"delta\")\n",
 							"        .option(\"readChangeFeed\", \"true\")\n",
 							"        .option(\"startingVersion\", start_version)\n",
@@ -21719,7 +21720,7 @@
 							"    return latest_version"
 						],
 						"outputs": [],
-						"execution_count": 1
+						"execution_count": null
 					},
 					{
 						"cell_type": "markdown",
@@ -21736,6 +21737,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"def write_to_silver(\n",
 							"    cleaned_view: str,\n",
@@ -21893,7 +21895,7 @@
 							"        staged_df.unpersist()"
 						],
 						"outputs": [],
-						"execution_count": 2
+						"execution_count": null
 					}
 				]
 			},
