@@ -21,7 +21,7 @@
 				"spark.dynamicAllocation.enabled": "false",
 				"spark.dynamicAllocation.minExecutors": "2",
 				"spark.dynamicAllocation.maxExecutors": "2",
-				"spark.autotune.trackingId": "0d4b4959-47db-43d4-9913-7898bad93142"
+				"spark.autotune.trackingId": "82191990-0655-4e3c-b0c7-7fffb7f6110c"
 			}
 		},
 		"metadata": {
@@ -63,7 +63,7 @@
 					"SELECT *\n",
 					"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/Queue_Setup`;"
 				],
-				"execution_count": 1
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -102,7 +102,7 @@
 					"    NULLIF(TRIM(timezone), '') AS timezone\n",
 					"FROM Bronze_Queue_Setup;"
 				],
-				"execution_count": 3
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -160,7 +160,7 @@
 					"\n",
 					"FROM Silver_Queue_Setup_Normalized;"
 				],
-				"execution_count": 4
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -207,7 +207,7 @@
 					"\n",
 					"FROM Silver_Queue_Setup_Standardized;"
 				],
-				"execution_count": 5
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -240,7 +240,7 @@
 					"    ) AS rn\n",
 					"FROM Silver_Queue_Setup_Typed;"
 				],
-				"execution_count": 6
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -255,7 +255,7 @@
 					"WHERE queue_id IS NOT NULL\n",
 					"  AND rn > 1;"
 				],
-				"execution_count": 7
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -270,7 +270,7 @@
 					"WHERE rn = 1\n",
 					"   OR queue_id IS NULL;"
 				],
-				"execution_count": 8
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -321,7 +321,7 @@
 					"\n",
 					"FROM Silver_Queue_Setup_Deduplicated;"
 				],
-				"execution_count": 9
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -372,7 +372,7 @@
 					"\n",
 					"FROM Silver_Queue_Setup_Quality;"
 				],
-				"execution_count": 10
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -390,7 +390,7 @@
 					"FROM Silver_Queue_Setup_Checked\n",
 					"WHERE Reject_Reason IS NULL;"
 				],
-				"execution_count": 11
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -404,7 +404,7 @@
 					"FROM Silver_Queue_Setup_Checked\n",
 					"WHERE Reject_Reason IS NOT NULL;"
 				],
-				"execution_count": 12
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -429,7 +429,7 @@
 					"    SUM(CASE WHEN Operating_Hours_DQ <> 'VALID' THEN 1 ELSE 0 END) AS Invalid_Operating_Hours\n",
 					"FROM Silver_Queue_Setup_Cleaned;"
 				],
-				"execution_count": 13
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -444,7 +444,7 @@
 					"SELECT *\n",
 					"FROM Silver_Queue_Setup_Cleaned;"
 				],
-				"execution_count": 14
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -459,7 +459,7 @@
 					"SELECT *\n",
 					"FROM Silver_Queue_Setup_Rejected;"
 				],
-				"execution_count": 15
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -474,7 +474,7 @@
 					"SELECT *\n",
 					"FROM Silver_Queue_Setup_Duplicates;"
 				],
-				"execution_count": 16
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -511,7 +511,7 @@
 					"GROUP BY reason\n",
 					"ORDER BY Rows_With_Reason DESC;"
 				],
-				"execution_count": 18
+				"execution_count": null
 			},
 			{
 				"cell_type": "code",
@@ -532,7 +532,7 @@
 					"    Bronze_Rows - Silver_Rows - Quarantine_Rows - Duplicate_Rows AS Unaccounted_Rows\n",
 					"FROM Counts;"
 				],
-				"execution_count": 19
+				"execution_count": null
 			}
 		]
 	}

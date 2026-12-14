@@ -2,7 +2,7 @@
 	"name": "parquetfiles",
 	"properties": {
 		"linkedServiceName": {
-			"referenceName": "callcenterandretail-WorkspaceDefaultStorage",
+			"referenceName": "callcenterandretail1-WorkspaceDefaultStorage",
 			"type": "LinkedServiceReference"
 		},
 		"parameters": {
