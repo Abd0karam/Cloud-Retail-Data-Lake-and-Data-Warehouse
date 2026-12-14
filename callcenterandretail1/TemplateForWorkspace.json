@@ -2488,7 +2488,7 @@
 			"apiVersion": "2019-06-01-preview",
 			"properties": {
 				"linkedServiceName": {
-					"referenceName": "callcenterandretail-WorkspaceDefaultStorage",
+					"referenceName": "callcenterandretail1-WorkspaceDefaultStorage",
 					"type": "LinkedServiceReference"
 				},
 				"parameters": {
@@ -2522,7 +2522,7 @@
 				"schema": []
 			},
 			"dependsOn": [
-				"[concat(variables('workspaceId'), '/linkedServices/callcenterandretail-WorkspaceDefaultStorage')]"
+				"[concat(variables('workspaceId'), '/linkedServices/callcenterandretail1-WorkspaceDefaultStorage')]"
 			]
 		},
 		{
@@ -3120,7 +3120,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "5a4cb04e-9403-479e-b910-3c916a836b09"
+						"spark.autotune.trackingId": "57c1bce2-2ad3-47b1-b678-e02df006d7a7"
 					}
 				},
 				"metadata": {
@@ -3145,13 +3145,15 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
 				"cells": [
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"%run Utils/NB_Gold_Utils"
 						],
@@ -3160,6 +3162,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"from datetime import datetime, timezone\n",
 							"from pyspark.sql import Window, functions as F"
@@ -3169,6 +3172,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Default runtime parameters (overridden automatically when triggered by an\n",
 							"# Azure Synapse / Data Factory pipeline passing pipeline run IDs).\n",
@@ -3188,6 +3192,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# 3 Incremental Read from Silver CDF (workforce_roster)\n",
 							"\n",
@@ -3216,6 +3221,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# CELL 4: DEDUPLICATE BATCH & SHAPE GOLD STAGING VIEW\n",
 							"\n",
@@ -3279,6 +3285,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# CELL 5: WRITE SCD TYPE 2 DIMENSION & ADVANCE WATERMARKS\n",
 							"\n",
@@ -3398,6 +3405,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# CELL 6: POST-WRITE SCD2 INTEGRITY VALIDATION CHECKS\n",
 							"\n",
@@ -3865,7 +3873,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "3880f507-01f4-4ab3-9f06-bd3fcba36232"
+						"spark.autotune.trackingId": "b2d2e0c6-4d41-4091-bf9d-49f2e2585523"
 					}
 				},
 				"metadata": {
@@ -3890,13 +3898,15 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
 				"cells": [
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"%run Utils/NB_Gold_Utils"
 						],
@@ -3905,6 +3915,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"from datetime import datetime, timezone"
 						],
@@ -3913,6 +3924,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Pipeline Parameters & Spark Performance Config\n",
 							"\n",
@@ -3934,6 +3946,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Incremental Read from Both Silver CDF Sources\n",
 							"\n",
@@ -3975,6 +3988,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Union & Deduplicate Distinct Channels into Staging View\n",
 							"\n",
@@ -4011,6 +4025,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Write SCD Type 1 Dimension & Advance Watermarks\n",
 							"\n",
@@ -4041,6 +4056,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Post-Write Data Quality & Integrity Validation Checks\n",
 							"\n",
@@ -4583,7 +4599,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "cf3adb05-3702-4c4f-a1c0-75343d6554a0"
+						"spark.autotune.trackingId": "1acfcda9-f1b3-4281-ac90-ad05818c151d"
 					}
 				},
 				"metadata": {
@@ -4608,13 +4624,15 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
 				"cells": [
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"%run Utils/NB_Gold_Utils"
 						],
@@ -4623,6 +4641,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"from datetime import datetime, timezone\n",
 							"from pyspark.sql import Window, functions as F"
@@ -4632,6 +4651,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Pipeline Parameters & Spark Performance Config\n",
 							"\n",
@@ -4652,6 +4672,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Incremental Read from Silver CDF# Track latest inspected version per Silver source so watermarks advance\n",
 							"\n",
@@ -4678,6 +4699,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Deduplicate Batch & Shape Gold Staging View\n",
 							"\n",
@@ -4727,6 +4749,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Write SCD Type 1 Dimension & Advance Watermarks\n",
 							"\n",
@@ -4763,6 +4786,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# Post-Write Integrity & Uniqueness Validation Checks\n",
 							"\n",
@@ -13658,7 +13682,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "acd68432-f872-4a13-b01d-88ec9b33c616"
+						"spark.autotune.trackingId": "f6252590-fdfb-416c-9bca-45cd6d176096"
 					}
 				},
 				"metadata": {
@@ -13683,7 +13707,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -13708,6 +13733,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"\n",
 							"%run Utils/NB_Silver_Utils"
@@ -13717,6 +13743,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"latest_version = read_bronze_cdf(\n",
 							"    table_name=\"After_Sales_Case_Log\",\n",
@@ -14153,6 +14180,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# ==============================================================================\n",
 							"# CELL 8: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
@@ -14238,7 +14266,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "89fc490a-27fd-45a3-99dd-0feffc831bc5"
+						"spark.autotune.trackingId": "e54f1f38-7564-4694-ad44-49ff5594665a"
 					}
 				},
 				"metadata": {
@@ -14263,7 +14291,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -14300,6 +14329,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# read incremental bronze (bronze cdf)\n",
 							"\n",
@@ -14431,6 +14461,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"write_to_silver(\n",
 							"    cleaned_view=\"Silver_Chat_Log_Cleaned\",\n",
@@ -14497,7 +14528,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "cb9a3b65-1925-4a99-883d-e0ab1e3102d7"
+						"spark.autotune.trackingId": "81172ae6-2ed5-4f8b-bd6c-1341e7003883"
 					}
 				},
 				"metadata": {
@@ -14522,7 +14553,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -14546,6 +14578,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"\n",
 							"%run Utils/NB_Silver_Utils"
@@ -14555,6 +14588,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# read incremental bronze (bronze cdf)\n",
 							"\n",
@@ -14688,6 +14722,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# ==============================================================================\n",
 							"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
@@ -14971,7 +15006,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "c726344d-5a31-4ef9-b89a-7ec625202b3d"
+						"spark.autotune.trackingId": "ce94778d-ae40-439a-a466-3c2e150560ca"
 					}
 				},
 				"metadata": {
@@ -14985,10 +15020,10 @@
 						"name": "python"
 					},
 					"a365ComputeOptions": {
-						"id": "/subscriptions/c6f9278f-670e-4d4f-a9f4-b846c6b1f8fc/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail/bigDataPools/sparkpool01",
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
 						"name": "sparkpool01",
 						"type": "Spark",
-						"endpoint": "https://callcenterandretail.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
 						"auth": {
 							"type": "AAD",
 							"authResource": "https://dev.azuresynapse.net"
@@ -14996,7 +15031,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -15020,6 +15056,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"%run Utils/NB_Silver_Utils"
 						],
@@ -15028,6 +15065,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"\n",
 							"latest_version = read_bronze_cdf(\n",
@@ -15435,6 +15473,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"\n",
 							"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
@@ -16240,7 +16279,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "46fe492f-45a4-4a24-811f-2798b218faad"
+						"spark.autotune.trackingId": "c3a666b6-784c-47e1-be26-b4d202414c8c"
 					}
 				},
 				"metadata": {
@@ -16265,7 +16304,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -16289,6 +16329,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"\n",
 							"%run Utils/NB_Silver_Utils"
@@ -16298,6 +16339,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# read incremental bronze (bronze cdf)\n",
 							"latest_version = read_bronze_cdf(\n",
@@ -16485,6 +16527,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
 							"\n",
@@ -16777,7 +16820,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "df3a0dbf-b799-486d-aad5-38ce012199ca"
+						"spark.autotune.trackingId": "6569b409-a503-40ca-9e5e-46c67fd64c50"
 					}
 				},
 				"metadata": {
@@ -16802,7 +16845,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -16826,6 +16870,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"%run Utils/NB_Silver_Utils"
 						],
@@ -16834,6 +16879,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"latest_version = read_bronze_cdf(\n",
 							"    table_name=\"Order_Transactions\",\n",
@@ -17092,6 +17138,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
 							"# Calls `write_to_silver()` from NB_Silver_Utils to:\n",
@@ -18000,7 +18047,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "361ed9c7-4456-4a71-9e00-1b773e96586a"
+						"spark.autotune.trackingId": "83fe3fbc-669a-41c3-b487-5fefca8309dd"
 					}
 				},
 				"metadata": {
@@ -18023,9 +18070,10 @@
 							"authResource": "https://dev.azuresynapse.net"
 						},
 						"sparkVersion": "3.5",
-						"nodeCount": 12,
+						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -18049,6 +18097,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"%run Utils/NB_Silver_Utils"
 						],
@@ -18057,6 +18106,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"latest_version = read_bronze_cdf(\n",
 							"    table_name=\"Product_Catalog\",\n",
@@ -18329,6 +18379,7 @@
 					},
 					{
 						"cell_type": "code",
+						"metadata": {},
 						"source": [
 							"# CELL 7: WRITE QUARANTINE, MERGE INTO SILVER & ADVANCE WATERMARK\n",
 							"\n",
@@ -19192,7 +19243,7 @@
 						"spark.dynamicAllocation.enabled": "false",
 						"spark.dynamicAllocation.minExecutors": "2",
 						"spark.dynamicAllocation.maxExecutors": "2",
-						"spark.autotune.trackingId": "0d4b4959-47db-43d4-9913-7898bad93142"
+						"spark.autotune.trackingId": "85ee020d-27b2-4bf5-a533-ead4797f591e"
 					}
 				},
 				"metadata": {
@@ -19217,7 +19268,8 @@
 						"sparkVersion": "3.5",
 						"nodeCount": 3,
 						"cores": 4,
-						"memory": 28
+						"memory": 28,
+						"automaticScaleJobs": false
 					},
 					"sessionKeepAliveTimeout": 30
 				},
@@ -19234,7 +19286,7 @@
 							"FROM delta.`abfss://workspace@dataengineerteam.dfs.core.windows.net/CloudRetailDataLake/bronze/Queue_Setup`;"
 						],
 						"outputs": [],
-						"execution_count": 1
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19275,7 +19327,7 @@
 							"FROM Bronze_Queue_Setup;"
 						],
 						"outputs": [],
-						"execution_count": 3
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19334,7 +19386,7 @@
 							"FROM Silver_Queue_Setup_Normalized;"
 						],
 						"outputs": [],
-						"execution_count": 4
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19382,7 +19434,7 @@
 							"FROM Silver_Queue_Setup_Standardized;"
 						],
 						"outputs": [],
-						"execution_count": 5
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19416,7 +19468,7 @@
 							"FROM Silver_Queue_Setup_Typed;"
 						],
 						"outputs": [],
-						"execution_count": 6
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19432,7 +19484,7 @@
 							"  AND rn > 1;"
 						],
 						"outputs": [],
-						"execution_count": 7
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19448,7 +19500,7 @@
 							"   OR queue_id IS NULL;"
 						],
 						"outputs": [],
-						"execution_count": 8
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19500,7 +19552,7 @@
 							"FROM Silver_Queue_Setup_Deduplicated;"
 						],
 						"outputs": [],
-						"execution_count": 9
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19552,7 +19604,7 @@
 							"FROM Silver_Queue_Setup_Quality;"
 						],
 						"outputs": [],
-						"execution_count": 10
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19571,7 +19623,7 @@
 							"WHERE Reject_Reason IS NULL;"
 						],
 						"outputs": [],
-						"execution_count": 11
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19586,7 +19638,7 @@
 							"WHERE Reject_Reason IS NOT NULL;"
 						],
 						"outputs": [],
-						"execution_count": 12
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19612,7 +19664,7 @@
 							"FROM Silver_Queue_Setup_Cleaned;"
 						],
 						"outputs": [],
-						"execution_count": 13
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19628,7 +19680,7 @@
 							"FROM Silver_Queue_Setup_Cleaned;"
 						],
 						"outputs": [],
-						"execution_count": 14
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19644,7 +19696,7 @@
 							"FROM Silver_Queue_Setup_Rejected;"
 						],
 						"outputs": [],
-						"execution_count": 15
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19660,7 +19712,7 @@
 							"FROM Silver_Queue_Setup_Duplicates;"
 						],
 						"outputs": [],
-						"execution_count": 16
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19699,7 +19751,7 @@
 							"ORDER BY Rows_With_Reason DESC;"
 						],
 						"outputs": [],
-						"execution_count": 18
+						"execution_count": null
 					},
 					{
 						"cell_type": "code",
@@ -19721,7 +19773,7 @@
 							"FROM Counts;"
 						],
 						"outputs": [],
-						"execution_count": 19
+						"execution_count": null
 					}
 				]
 			},
@@ -23254,6 +23306,71 @@
 			},
 			"dependsOn": [],
 			"location": "francecentral"
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/Notebook 1')]",
+			"type": "Microsoft.Synapse/workspaces/notebooks",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"nbformat": 4,
+				"nbformat_minor": 2,
+				"bigDataPool": {
+					"referenceName": "sparkpool01",
+					"type": "BigDataPoolReference"
+				},
+				"sessionProperties": {
+					"driverMemory": "28g",
+					"driverCores": 4,
+					"executorMemory": "28g",
+					"executorCores": 4,
+					"numExecutors": 2,
+					"conf": {
+						"spark.dynamicAllocation.enabled": "false",
+						"spark.dynamicAllocation.minExecutors": "2",
+						"spark.dynamicAllocation.maxExecutors": "2",
+						"spark.autotune.trackingId": "3aec5856-7d96-4663-b973-3b534ad89763"
+					}
+				},
+				"metadata": {
+					"saveOutput": true,
+					"enableDebugMode": false,
+					"kernelspec": {
+						"name": "synapse_pyspark",
+						"display_name": "Synapse PySpark"
+					},
+					"language_info": {
+						"name": "python"
+					},
+					"a365ComputeOptions": {
+						"id": "/subscriptions/0719fdde-1ae6-40f7-9773-9953c63b63e6/resourceGroups/Cloud-Retail-Data-Lake-and-Data-Warehouse/providers/Microsoft.Synapse/workspaces/callcenterandretail1/bigDataPools/sparkpool01",
+						"name": "sparkpool01",
+						"type": "Spark",
+						"endpoint": "https://callcenterandretail1.dev.azuresynapse.net/livyApi/versions/2019-11-01-preview/sparkPools/sparkpool01",
+						"auth": {
+							"type": "AAD",
+							"authResource": "https://dev.azuresynapse.net"
+						},
+						"sparkVersion": "3.5",
+						"nodeCount": 3,
+						"cores": 4,
+						"memory": 28,
+						"automaticScaleJobs": false
+					},
+					"sessionKeepAliveTimeout": 30
+				},
+				"cells": [
+					{
+						"cell_type": "code",
+						"metadata": {},
+						"source": [
+							"DESCRIBE DATABASE EXTENDED silver;"
+						],
+						"outputs": [],
+						"execution_count": null
+					}
+				]
+			},
+			"dependsOn": []
 		}
 	]
 }
