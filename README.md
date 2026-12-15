@@ -1,4 +1,4 @@
-# Cloud-Retail-Data-Lake-and-Data-Warehouse
+
 Azure-based Retail Data Lake &amp; Data Warehouse using ADLS Gen2, Synapse Analytics, PySpark, and Dimensional Modeling.
 # AlMora — Hybrid Batch & Real-Time Cloud Data Lakehouse (`CloudRetailDataLake`)
 
@@ -40,7 +40,7 @@ The architecture unifies two complementary analytical paths:
 AlMora follows a **Lambda-Inspired Dual-Path Architecture** that separates historical analytical warehousing from sub-minute operational telemetry:
 
 * **Batch Path (Historical & Analytical Depth — Azure Synapse & ADLS Gen2):**
-* **Landing Zone (`/landing`):** Raw CSV/JSON source drops partitioned by source domain and batch arrival date before any Delta conversion.
+* **Landing Zone (`/landing`):**The Landing folder acts as a CDC alternative—since we lacked administrative permissions to enable native CDC on the operational database—by storing per-run snapshots (<table_name>/<run_id>/) that capture incremental row updates via Last_Modified watermarks alongside a full list of active primary keys. This dual-Parquet snapshot setup lets downstream pipelines accurately track every row's inserts, updates, and hard deletes without modifying the source database.
 * **Bronze Layer (`/bronze`):** Metadata-driven ingestion converting Landing files into raw Delta tables with audit lineage (`_batch_id`, `_ingested_at`, `_source_file`) and routing malformed rows to `/quarantine`.
 * **Silver Layer (`/silver`):** Executed in dependency waves (**Wave 1 $\rightarrow$ Wave 2 $\rightarrow$ Wave 3**) via `PL_Transform_Bronze_To_Silver`, enforcing schema types, deduplication, and Delta Change Data Feed (CDF) with 1-to-1 watermark tracking inside `NB_Silver_Utils`.
 * **Gold Layer (`/gold`):** Executed sequentially (**Dimensions first $\rightarrow$ Facts second**) via `PL_02_Silver_To_Gold`, building a Kimball Galaxy Schema with SCD Type 1/Type 2 dimensions (`NB_Gold_Utils`), star-schema fact upserts, `-1` unknown member fallbacks, and automated `V1–V6` quality audits.
@@ -250,10 +250,10 @@ Every Gold batch pipeline run executes an automated 6-point verification suite (
 
 ## Key Engineering Challenges & Solutions
 
-### 1. Java Heap Out-of-Memory (OOM) During Multi-Dimension Fact Joins
+1. Detecting Hard Deletes from an Incremental Operational Source
+Challenge: The operational source database performs hard deletes without soft-delete flags or native CDC logs, meaning standard Last_Modified watermark queries alone could never detect deleted rows.
 
-* **Challenge:** Joining 7 dimension aliases (including 2 role-playing date joins and 2 SCD Type 2 range joins on `Dim_Agent`) before a Delta `MERGE` caused Catalyst optimizer `ConstraintPropagation` to expand filter predicates exponentially, triggering Java Heap OOM on `sparkpool01`.
-* **Solution:** Explicitly disabled `spark.sql.constraintPropagation.enabled` (`false`) at the session level in complex Fact notebooks, eliminating optimizer memory spikes while preserving identical join semantics.
+Solution: Designed a dual-Parquet Landing snapshot pattern per <table_name>/<run_id>/ folder—one Parquet file capturing incremental rows via Last_Modified watermarks, and a second Parquet file capturing all active primary keys—enabling Silver to reconcile missing keys and propagate _is_deleted = True through Silver CDF into Gold.
 
 ### 2. Asynchronous Updates Across Multi-Source Silver CDFs
 
@@ -310,9 +310,12 @@ CloudRetailDataLake/
 │       │   ├── NB_Gold_Dim_Agent.ipynb
 │       │   └── NB_Gold_Dim_Queue_Channel.ipynb
 │       └── facts/
-│           ├── NB_Gold_Fact_Orders.ipynb
+│           ├── NB_Gold_Fact_Sales.ipynb
 │           ├── NB_Gold_Fact_Order_Items.ipynb
+│           ├── NB_Gold_Fact_Email_Event.ipynb
+│           ├── NB_Gold_Fact_Agent_Daily.ipynb
 │           └── NB_Gold_Fact_Support_Case.ipynb
+
 ├── streaming/
 │   ├── almora_stream_simulator.py            # Python JSON event generator (Calls, Aux, Orders)
 │   └── kql_queries/                          # Fabric Eventhouse sliding-window KQL scripts
