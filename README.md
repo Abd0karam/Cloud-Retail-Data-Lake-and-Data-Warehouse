@@ -13,6 +13,12 @@ The architecture unifies two complementary analytical paths:
    <img width="1344" height="756" alt="Gemini_Generated_Image_fugxjvfugxjvfugx" src="https://github.com/user-attachments/assets/dcce2647-d392-447b-8068-e5c7fea6821b" />
 
 
+
+   More project details and breakdown:
+
+   https://abd0karam.github.io/Cloud-Retail-Data-Lake-and-Data-Warehouse/
+
+
 ---
 
 ## Table of Contents
