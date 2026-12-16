@@ -91,13 +91,20 @@ The platform integrates two cross-functional business domains across both batch 
 
 ## Batch Path: Medallion Layer Breakdown
 
-### Landing Zone: Raw Source Staging
+Landing Zone: Incremental Change & Key Snapshot Staging
+Purpose: Acts as a lightweight CDC-alternative intake buffer (CloudRetailDataLake/landing/<table_name>/<run_id>/)—used because we lacked administrative privileges to enable native CDC on the operational source database. Instead of landing full table dumps (which live in Bronze), each pipeline run lands only two Parquet files:
 
-* **Purpose:** Acts as an immutable intake buffer (`CloudRetailDataLake/landing/<source_entity>/`) where upstream operational extracts land as raw files before touching Delta tables.
-* **Benefits:**
-* Decouples file arrival schedules from Spark transformation cycles.
-* Preserves original raw files for replayability and audit trails without polluting Delta transaction logs.
-* Enables metadata-driven pipelines (`PL_01_Ingest_To_Bronze`) to iterate dynamically over incoming directories and file batches.
+delta.parquet: Contains only the newly inserted and updated rows since the last run, extracted via a Copy Data activity using the operational source's Last_Modified watermark.
+
+active_keys.parquet (Full Primary Keys Snapshot): Contains all primary keys currently existing in the operational database at run time, allowing downstream pipelines to compare keys and detect hard deletes.
+
+Benefits:
+
+Avoids costly full-table extracts on every run while replicating full INSERT / UPDATE / DELETE tracking without touching source database permissions.
+
+Isolates raw per-run Parquet snapshots in <run_id> folders for clean replayability and audit trails before merging into Bronze Delta tables.
+
+Enables metadata-driven pipelines (PL_01_Ingest_To_Bronze) to iterate dynamically over incoming run folders and batches.
 
 
 
