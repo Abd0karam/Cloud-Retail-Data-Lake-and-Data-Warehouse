@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AlMora Galaxy Schema Semantic Layer</title>
+  <style>
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-card: #ffffff;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f8fafc;
+      --bg-code: #0f172a;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --border-subtle: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --shadow-card: 0 4px 12px -2px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
+      --shadow-hover: 0 10px 20px -4px rgba(15, 23, 42, 0.08);
+      --accent-teal: #0d9488;
+      --accent-teal-soft: rgba(13, 148, 136, 0.12);
+      --accent-blue: #0284c7;
+      --accent-blue-soft: rgba(2, 132, 199, 0.12);
+      --accent-amber: #d97706;
+      --accent-amber-soft: rgba(217, 119, 6, 0.12);
+      --accent-emerald: #059669;
+      --accent-emerald-soft: rgba(5, 150, 105, 0.12);
+      --accent-violet: #7c3aed;
+      --accent-violet-soft: rgba(124, 58, 237, 0.12);
+      --accent-rose: #e11d48;
+      --accent-rose-soft: rgba(225, 29, 72, 0.12);
+      --pk-bg: #fef3c7; --pk-text: #92400e; --pk-border: #fde68a;
+      --fk-bg: #e0f2fe; --fk-text: #075985; --fk-border: #bae6fd;
+      --dd-bg: #ede9fe; --dd-text: #5b21b6;
+      --done-bg: #d1fae5; --done-text: #065f46;
+      --plan-bg: #f1f5f9; --plan-text: #475569;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #070d19;
+      --bg-card: #0f172a;
+      --bg-surface: #0f172a;
+      --bg-elevated: #1e293b;
+      --bg-code: #020617;
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --border-subtle: #334155;
+      --border-strong: #475569;
+      --shadow-card: 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+      --shadow-hover: 0 10px 22px -4px rgba(0, 0, 0, 0.5);
+      --accent-teal: #2dd4bf;
+      --accent-teal-soft: rgba(45, 212, 191, 0.15);
+      --accent-blue: #38bdf8;
+      --accent-blue-soft: rgba(56, 189, 248, 0.15);
+      --accent-amber: #fbbf24;
+      --accent-amber-soft: rgba(251, 191, 36, 0.15);
+      --accent-emerald: #34d399;
+      --accent-emerald-soft: rgba(52, 211, 153, 0.15);
+      --accent-violet: #a78bfa;
+      --accent-violet-soft: rgba(167, 139, 250, 0.15);
+      --accent-rose: #fb7185;
+      --accent-rose-soft: rgba(251, 113, 133, 0.15);
+      --pk-bg: rgba(251, 191, 36, 0.18); --pk-text: #fde68a; --pk-border: rgba(251, 191, 36, 0.35);
+      --fk-bg: rgba(56, 189, 248, 0.16); --fk-text: #7dd3fc; --fk-border: rgba(56, 189, 248, 0.35);
+      --dd-bg: rgba(167, 139, 250, 0.18); --dd-text: #ddd6fe;
+      --done-bg: rgba(16, 185, 129, 0.18); --done-text: #6ee7b7;
+      --plan-bg: rgba(148, 163, 184, 0.15); --plan-text: #cbd5e1;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.6;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .workspace-shell { max-width: 1580px; margin: 0 auto; padding: 18px 24px 48px; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 16px; padding-bottom: 16px; margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-title h1 { font-size: 1.55rem; font-weight: 800; line-height: 1.25; }
+    .brand-title p { font-size: 0.92rem; color: var(--text-sub); }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .kbd-hint {
+      font-size: 0.82rem; color: var(--text-muted); background: var(--bg-surface);
+      border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    kbd { font-family: var(--font-mono); font-size: 0.78rem; padding: 1px 6px; border-radius: 5px; background: var(--bg-elevated); border: 1px solid var(--border-strong); }
+    .btn-toggle {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px;
+      border-radius: 10px; border: 1px solid var(--border-strong);
+      background: var(--bg-surface); color: var(--text-main); font-family: inherit;
+      font-size: 0.9rem; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-card);
+    }
+
+    /* Specimen-Tag Chevron Left Drawer Rail */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 288px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .drawer-rail {
+      position: sticky;
+      top: 18px;
+      padding-right: 14px;
+      border-right: 2px solid #0284c7;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      padding: 12px 20px 12px 14px;
+      border: 1px solid var(--border);
+      border-left: 5px solid #059669;
+      border-radius: 6px 0 0 6px;
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .tab-btn:hover {
+      transform: translateX(3px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: linear-gradient(135deg, #0369a1, #1d4ed8);
+      color: #ffffff;
+      border-color: transparent;
+      border-left: 5px solid #10b981;
+    }
+
+    .tab-icon-box {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--bg-elevated); color: #0284c7;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 0.9rem; font-weight: 800;
+    }
+
+    .tab-btn[aria-selected="true"] .tab-icon-box {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+
+    .tab-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; z-index: 1; }
+    .tab-stage { font-family: var(--font-mono); font-size: 0.72rem; opacity: 0.8; }
+    .tab-label { font-size: 0.88rem; font-weight: 800; line-height: 1.2; }
+    .tab-pill {
+      display: inline-block; width: fit-content; margin-top: 2px;
+      font-size: 0.68rem; font-weight: 800; padding: 1px 8px; border-radius: 999px;
+      background: var(--done-bg); color: var(--done-text);
+    }
+    .tab-btn[aria-selected="true"] .tab-pill {
+      background: rgba(255, 255, 255, 0.22); color: #ffffff;
+    }
+
+    .tab-wm {
+      position: absolute; right: 20px; bottom: -10px;
+      font-size: 2.8rem; font-weight: 900; line-height: 1;
+      opacity: 0.06; pointer-events: none; user-select: none;
+    }
+    .tab-btn[aria-selected="true"] .tab-wm { opacity: 0.14; color: #ffffff; }
+
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .drawer-rail { position: static; border-right: none; padding-right: 0; flex-direction: row; flex-wrap: wrap; }
+      .tab-btn { width: auto; flex: 1 1 200px; clip-path: none; border-radius: 10px; }
+    }
+
+    .content-stage { min-width: 0; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: panelFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes panelFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Telemetry Strip (pipeline.lineage + dataset.scale) */
+    .telemetry-strip {
+      display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; margin-bottom: 18px;
+    }
+    @media (max-width: 1120px) { .telemetry-strip { grid-template-columns: 1fr; } }
+    .tele-card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px 18px; box-shadow: var(--shadow-card);
+    }
+    .tele-title { font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-sub); margin-bottom: 10px; font-weight: 700; }
+    .scale-row { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; font-family: var(--font-mono); font-size: 0.82rem; }
+    .scale-track { height: 9px; background: var(--bg-elevated); border-radius: 999px; overflow: hidden; }
+    .scale-fill { height: 100%; background: linear-gradient(90deg, #0369a1, #0ea5e9); border-radius: 999px; animation: growBar 1.2s ease-out; }
+    @keyframes growBar { from { width: 0; } }
+    .stage-bars { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin-top: 12px; }
+    .stage-seg { height: 7px; border-radius: 999px; background: #059669; opacity: 0.85; }
+
+    /* Dog-Ear KPI Cards */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    @media (max-width: 1180px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-card {
+      position: relative; background: var(--bg-surface); border: 1px solid var(--border);
+      border-left: 4px solid var(--kpi-color, #0284c7); border-radius: 10px;
+      padding: 16px; display: flex; align-items: center; gap: 14px; box-shadow: var(--shadow-card);
+    }
+    .kpi-card::after {
+      content: ""; position: absolute; top: 0; right: 0; width: 0; height: 0;
+      border-style: solid; border-width: 0 18px 18px 0;
+      border-color: transparent var(--bg-page) transparent transparent;
+      box-shadow: -2px 2px 3px rgba(15, 23, 42, 0.08);
+    }
+    .kpi-icon {
+      width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center;
+      justify-content: center; background: var(--kpi-color, #0284c7); color: #ffffff;
+      font-weight: 800; font-size: 0.9rem; flex-shrink: 0;
+    }
+    .kpi-val { font-size: 1.32rem; font-weight: 800; line-height: 1.2; }
+    .kpi-lbl { font-size: 0.84rem; color: var(--text-sub); font-weight: 600; }
+
+    .L1 { --layer-bg: #f0f9ff; --layer-border: #bae6fd; --accent: #0284c7; --accent-soft: #e0f2fe; --title-color: #0369a1; }
+    .L2 { --layer-bg: #fffbeb; --layer-border: #fde68a; --accent: #d97706; --accent-soft: #fef3c7; --title-color: #b45309; }
+    .L3 { --layer-bg: #ecfdf5; --layer-border: #a7f3d0; --accent: #059669; --accent-soft: #d1fae5; --title-color: #047857; }
+    .L4 { --layer-bg: #f5f3ff; --layer-border: #ddd6fe; --accent: #7c3aed; --accent-soft: #ede9fe; --title-color: #6d28d9; }
+    .L5 { --layer-bg: #fff1f2; --layer-border: #fecdd3; --accent: #e11d48; --accent-soft: #ffe4e6; --title-color: #be123c; }
+
+    [data-theme="dark"] .L1 { --layer-bg: rgba(2, 132, 199, 0.1); --layer-border: rgba(56, 189, 248, 0.25); --accent: #38bdf8; --accent-soft: rgba(56, 189, 248, 0.15); --title-color: #7dd3fc; }
+    [data-theme="dark"] .L2 { --layer-bg: rgba(217, 119, 6, 0.1); --layer-border: rgba(251, 191, 36, 0.25); --accent: #fbbf24; --accent-soft: rgba(251, 191, 36, 0.15); --title-color: #fde68a; }
+    [data-theme="dark"] .L3 { --layer-bg: rgba(5, 150, 105, 0.1); --layer-border: rgba(52, 211, 153, 0.25); --accent: #34d399; --accent-soft: rgba(52, 211, 153, 0.15); --title-color: #6ee7b7; }
+    [data-theme="dark"] .L4 { --layer-bg: rgba(124, 58, 237, 0.1); --layer-border: rgba(167, 139, 250, 0.25); --accent: #a78bfa; --accent-soft: rgba(167, 139, 250, 0.15); --title-color: #c4b5fd; }
+    [data-theme="dark"] .L5 { --layer-bg: rgba(225, 29, 72, 0.1); --layer-border: rgba(251, 113, 133, 0.25); --accent: #fb7185; --accent-soft: rgba(251, 113, 133, 0.15); --title-color: #fda4af; }
+
+    .section-head { margin-bottom: 18px; }
+    .section-head h2 { font-size: 1.48rem; font-weight: 800; margin-bottom: 4px; }
+    .section-head p { font-size: 0.98rem; color: var(--text-sub); }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    .grid-3, .gv-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+    .grid-2, .gv-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 20px; }
+    .gv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .mn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 18px; }
+
+    @media (max-width: 1250px) { .grid-4, .gv, .gv-3, .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 720px) { .grid-4, .gv, .gv-3, .grid-3, .gv-2, .grid-2 { grid-template-columns: 1fr; } }
+
+    .row { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1.05fr 22px 1.2fr; align-items: stretch; gap: 4px; }
+    .row.filtered { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .row.filtered .sep { display: none; }
+    @media (max-width: 1250px) { .row { grid-template-columns: 1fr; gap: 12px; } }
+
+    .layer, .gov {
+      background: var(--layer-bg, var(--bg-surface));
+      border: 1.5px solid var(--layer-border, var(--border));
+      border-radius: 16px; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .layer.hidden { display: none; }
+    .gov { margin-top: 16px; margin-bottom: 18px; }
+    .hd { text-align: center; margin-bottom: 4px; }
+    .hd b { display: block; font-size: 1rem; font-weight: 800; color: var(--title-color, var(--text-main)); }
+    .hd span { font-size: 0.85rem; font-weight: 600; color: var(--title-color, var(--text-sub)); opacity: 0.9; }
+
+    .card {
+      background: var(--bg-card); border: 1.5px solid var(--layer-border, var(--border));
+      border-radius: 14px; padding: 15px; display: flex; flex-direction: column;
+      align-items: center; gap: 8px; text-align: center; box-shadow: var(--shadow-card);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+    }
+    .card.align-left { align-items: flex-start; text-align: left; }
+    .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+    .table-card { cursor: pointer; }
+    .table-card.dimmed { opacity: 0.32; }
+    .table-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-hover); }
+    .table-card.related { border-color: var(--accent); box-shadow: var(--shadow-hover); }
+
+    .ct { font-size: 1rem; font-weight: 800; color: var(--text-main); word-break: break-word; }
+    .cs { font-size: 0.9rem; line-height: 1.55; color: var(--text-sub); }
+    .meta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .chip {
+      font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+      background: var(--accent-soft, var(--bg-elevated)); color: var(--title-color, var(--text-main));
+      border: 1px solid var(--layer-border, var(--border)); white-space: nowrap;
+    }
+    .chip.pk { background: var(--pk-bg); color: var(--pk-text); border-color: var(--pk-border); }
+    .chip.done { background: var(--done-bg); color: var(--done-text); border-color: transparent; }
+    .chip.plan { background: var(--plan-bg); color: var(--plan-text); border-color: transparent; }
+    .fk-list { width: 100%; display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+    .fk-item { font-size: 0.82rem; font-weight: 600; padding: 4px 8px; border-radius: 8px; background: var(--fk-bg); color: var(--fk-text); border: 1px solid var(--fk-border); text-align: left; }
+    .sep { display: flex; align-items: center; justify-content: center; color: var(--text-sub); font-size: 1.1rem; }
+    .dn { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--title-color); font-size: 0.85rem; font-weight: 700; min-height: 22px; }
+
+    .offshoring-banner {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.09), rgba(2, 132, 199, 0.09));
+      border: 1.5px solid var(--accent-teal); border-radius: 18px; padding: 20px 22px; margin-bottom: 20px;
+    }
+    .offshoring-banner h3 { font-size: 1.16rem; font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .stat-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .stat-pill { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; flex: 1 1 190px; }
+    .stat-pill strong { display: block; font-size: 1.12rem; color: var(--accent-teal); font-weight: 800; }
+    .stat-pill span { font-size: 0.84rem; color: var(--text-sub); }
+
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .badge-teal { background: var(--accent-teal-soft); color: var(--accent-teal); }
+    .badge-blue { background: var(--accent-blue-soft); color: var(--accent-blue); }
+    .badge-amber { background: var(--accent-amber-soft); color: var(--accent-amber); }
+    .badge-emerald { background: var(--accent-emerald-soft); color: var(--accent-emerald); }
+    .badge-violet { background: var(--accent-violet-soft); color: var(--accent-violet); }
+    .badge-rose { background: var(--accent-rose-soft); color: var(--accent-rose); }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulseRing 1.8s infinite; }
+    @keyframes pulseRing { 0% { transform: scale(0.95); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.45; } 100% { transform: scale(0.95); opacity: 1; } }
+
+    .svg-stage { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 20px; box-shadow: var(--shadow-card); overflow-x: auto; }
+    .svg-stage svg { width: 100%; min-width: 820px; height: auto; display: block; }
+    .flow-line { stroke-dasharray: 10 7; animation: flowDash 1.4s linear infinite; }
+    .flow-line-fast { stroke-dasharray: 8 5; animation: flowDash 0.85s linear infinite; }
+    @keyframes flowDash { to { stroke-dashoffset: -34; } }
+    .node-pulse { animation: nodeGlow 2.4s ease-in-out infinite; }
+    @keyframes nodeGlow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(13, 148, 136, 0)); } 50% { filter: drop-shadow(0 0 10px rgba(13, 148, 136, 0.35)); } }
+    .galaxy-node { cursor: pointer; transition: opacity 0.2s ease; }
+    .galaxy-node.dimmed { opacity: 0.26; }
+    .galaxy-edge { transition: opacity 0.2s ease, stroke-width 0.2s ease; }
+    .galaxy-edge.dimmed { opacity: 0.12; }
+    .galaxy-edge.highlighted { stroke-width: 3; opacity: 1; }
+
+    .pipeline-anim { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 22px; }
+    @media (max-width: 1120px) { .pipeline-anim { grid-template-columns: 1fr; } .pipe-arrow { transform: rotate(90deg); margin: 4px auto; } }
+    .pipe-box { background: var(--bg-surface); border: 1.5px solid var(--border); border-radius: 16px; padding: 16px; text-align: center; transition: all 0.25s ease; }
+    .pipe-box.active-step { border-color: var(--accent-teal); box-shadow: 0 0 0 4px var(--accent-teal-soft); transform: translateY(-3px); }
+    .pipe-arrow { display: flex; align-items: center; justify-content: center; color: var(--accent-teal); animation: arrowBounce 1.5s ease-in-out infinite; }
+    @keyframes arrowBounce { 0%, 100% { transform: translateX(0); opacity: 0.65; } 50% { transform: translateX(5px); opacity: 1; } }
+
+    .notice-banner { background: var(--bg-surface); border: 1.5px dashed var(--border-strong); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; font-size: 0.94rem; color: var(--text-sub); }
+    .section-title, .guide-title { font-size: 1.1rem; font-weight: 800; margin: 22px 0 10px; color: var(--text-main); }
+    .data-table-wrap, .table-wrap { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; box-shadow: var(--shadow-card); margin-bottom: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; text-align: left; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-weight: 800; font-size: 0.84rem; color: var(--text-main); background: var(--bg-elevated); }
+    tr:last-child td { border-bottom: none; }
+    code { font-family: var(--font-mono); font-size: 0.84rem; background: var(--bg-elevated); border: 1px solid var(--border); padding: 2px 6px; border-radius: 6px; color: var(--accent-blue); }
+    .left-list { text-align: left; width: 100%; padding-left: 18px; font-size: 0.9rem; color: var(--text-sub); display: flex; flex-direction: column; gap: 6px; }
+    .sub-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .filter-group, .dd-controls { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .filter-btn, .dd-btn { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--text-main); font-family: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
+    .filter-btn.active, .dd-btn.active { background: var(--accent-teal); color: #fff; border-color: var(--accent-teal); }
+    .inspector { background: var(--bg-surface); border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .inspector-title { font-weight: 800; font-size: 0.96rem; }
+    .inspector-details { color: var(--text-sub); font-size: 0.88rem; }
+    .clear-btn { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-sub); font-weight: 700; cursor: pointer; display: none; }
+    .clear-btn.visible { display: inline-flex; }
+    .pitch-box { background: var(--bg-surface); border-left: 4px solid var(--accent-blue); border-radius: 10px; padding: 16px 20px; font-size: 0.96rem; font-weight: 600; box-shadow: var(--shadow-card); margin-bottom: 18px; }
+    .badge-conf { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: var(--accent-blue-soft); color: var(--accent-blue); }
+    .badge-single { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: var(--plan-bg); color: var(--plan-text); }
+    .code-card { background: var(--bg-code); border: 1px solid #1e293b; border-radius: 16px; overflow: hidden; margin-bottom: 20px; box-shadow: var(--shadow-hover); }
+    .code-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: #0f172a; border-bottom: 1px solid #1e293b; color: #e2e8f0; font-size: 0.9rem; font-weight: 700; }
+    .copy-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-family: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .copy-btn.copied { background: #059669; border-color: #10b981; }
+    pre { padding: 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.88rem; line-height: 1.6; color: #e2e8f0; }
+    .kw { color: #38bdf8; font-weight: 700; } .fn { color: #2dd4bf; } .str { color: #fbbf24; } .num { color: #c4b5fd; } .cm { color: #64748b; font-style: italic; }
+    .evidence-slot { border: 2px dashed var(--border-strong); border-radius: 14px; padding: 18px; background: var(--bg-elevated); text-align: left; }
+    .evidence-slot strong { display: block; margin-bottom: 4px; color: var(--text-main); }
+    .footer-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border); gap: 12px; }
+    .nav-step-btn { padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--text-main); font-family: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer; }
+    .nav-step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  
+    .shot-card { cursor: zoom-in; transition: transform .18s ease, box-shadow .18s ease; }
+    .shot-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15,23,42,0.14); }
+    .shot-img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block; margin-top: 8px; }
+    .lightbox-modal { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15,23,42,0.88); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 24px; }
+    .lightbox-modal.open { display: flex; }
+    .lightbox-inner { max-width: 94vw; max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .lightbox-inner img { max-width: 100%; max-height: 82vh; border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+    .lightbox-cap { color: #f8fafc; font-size: 0.95rem; font-weight: 600; text-align: center; }
+    .lightbox-close { position: absolute; top: 18px; right: 24px; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 8px; padding: 6px 14px; cursor: pointer; font-weight: 700; }
+
+  
+    /* dimension = blue, fact = teal */
+    [data-dd-table^="Dim"],[data-dd-filter^="Dim"]{--t:var(--accent-blue)}
+    [data-dd-table^="Fact"],[data-dd-filter^="Fact"]{--t:var(--accent-teal)}
+    .dd-btn[data-dd-filter]:not([data-dd-filter="all"]){border:1.5px solid var(--t);color:var(--t);background:color-mix(in srgb,var(--t) 8%,var(--bg-surface))}
+    .dd-btn[data-dd-filter]:not([data-dd-filter="all"]).active{background:var(--t);color:#fff}
+    .dd-btn{transition:transform .15s}.dd-btn:hover{transform:translateY(-2px)}
+    .table-wrap{max-height:75vh;overflow:auto}
+    .table-wrap th{position:sticky;top:0;z-index:1;background:#13294b;color:#fff;padding:13px 14px}
+    #ddBody td{background:color-mix(in srgb,var(--t) 4%,var(--bg-surface))}
+    #ddBody tr:nth-child(even) td{background:color-mix(in srgb,var(--t) 9%,var(--bg-surface))}
+    #ddBody tr:hover td{background:color-mix(in srgb,var(--t) 18%,var(--bg-surface))}
+    #ddBody td:first-child{border-left:5px solid var(--t)}
+    #ddBody td:first-child strong{display:inline-block;background:var(--t);color:#fff;padding:3px 10px;border-radius:999px;font-size:.8rem;white-space:nowrap}
+    :root[data-theme="dark"] #ddBody td:first-child strong,:root[data-theme="dark"] .dd-btn.active[data-dd-filter]{color:#0b1220}
+    #ddBody code{color:var(--t);font-weight:700}
+    .role{display:inline-block;padding:2px 9px;border-radius:7px;font-weight:800;font-size:.76rem;white-space:nowrap;border:1px solid var(--r);color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}
+    .legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;font-size:.82rem;color:var(--text-sub);align-items:center}
+    /* same palette as the Call Center page */
+    .table-wrap{border-top:3px solid var(--accent-teal)}
+    .table-wrap th{background:var(--bg-elevated);color:var(--text-main);border-bottom:2px solid var(--accent-teal)}
+    #ddBody td{background:color-mix(in srgb,var(--t) 3%,var(--bg-surface))}
+    #ddBody tr:nth-child(even) td{background:color-mix(in srgb,var(--t) 9%,var(--bg-surface))}
+    .dd-btn.active[data-dd-filter="all"]{background:var(--accent-teal);border-color:var(--accent-teal)}
+  </style>
+</head>
+<body>
+  <div class="workspace-shell">
+    <header class="topbar">
+      <div class="brand-title">
+        <h1>AlMora — Real-Time Call Monitoring &amp; Cloud Retail Lakehouse</h1>
+        <p>DEPI Graduation Project &bull; AlMora Galaxy Schema Semantic Layer</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn-toggle" id="themeToggle" type="button">
+          <span id="themeIcon">&#9790;</span><span id="themeText">Dark Mode</span>
+        </button>
+      </div>
+    </header>
+    <main class="content-stage">
+      <section class="tab-panel active">
+    <div class="guide-title">Formal Gold Layer Data Dictionary (All 12 Gold Tables)</div>
+    <div class="dd-controls" id="ddControls">
+      <button class="dd-btn active" data-dd-filter="all" type="button">All (12 Tables)</button>
+      <button class="dd-btn" data-dd-filter="Dim_Date" type="button">Dim_Date</button>
+      <button class="dd-btn" data-dd-filter="Dim_Customer" type="button">Dim_Customer</button>
+      <button class="dd-btn" data-dd-filter="Dim_Store" type="button">Dim_Store</button>
+      <button class="dd-btn" data-dd-filter="Dim_Product" type="button">Dim_Product</button>
+      <button class="dd-btn" data-dd-filter="Dim_Agent" type="button">Dim_Agent</button>
+      <button class="dd-btn" data-dd-filter="Dim_Queue" type="button">Dim_Queue</button>
+      <button class="dd-btn" data-dd-filter="Dim_Channel" type="button">Dim_Channel</button>
+      <button class="dd-btn" data-dd-filter="Fact_Order" type="button">Fact_Order</button>
+      <button class="dd-btn" data-dd-filter="Fact_Sales" type="button">Fact_Sales</button>
+      <button class="dd-btn" data-dd-filter="Fact_Support_Case" type="button">Fact_Support_Case</button>
+      <button class="dd-btn" data-dd-filter="Fact_Email_Event" type="button">Fact_Email_Event</button>
+      <button class="dd-btn" data-dd-filter="Fact_Agent_Daily" type="button">Fact_Agent_Daily</button>
+    </div>
+    <div class="legend"><span class="role" style="--r:#d97706">PK</span> Primary key<span class="role" style="--r:#7c3aed">NK</span> Natural key<span class="role" style="--r:#2563eb">FK</span> Foreign key<span class="role" style="--r:#db2777">DD</span> Degenerate dimension<span class="role" style="--r:#059669">Measure</span> Number to aggregate<span class="role" style="--r:#64748b">Attr</span> Attribute</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Gold Table</th><th>Grain</th><th>Column(s)</th><th>Data Type</th><th>Key / Role</th><th>Business Definition</th><th>Power BI Aggregation</th></tr>
+        </thead>
+        <tbody id="ddBody">
+          <tr data-dd-table="Dim_Date"><td><strong>Dim_Date</strong></td><td>1 row / calendar day</td><td><code>Date_SK</code></td><td>INT</td><td>PK</td><td>Surrogate integer key (YYYYMMDD) for fast calendar joins</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Date"><td><strong>Dim_Date</strong></td><td>1 row / calendar day</td><td><code>Date</code></td><td>DATE</td><td>NK</td><td>Actual calendar date (2024-01-01 to 2027-12-31 (Dynamic Horizon))</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Date"><td><strong>Dim_Date</strong></td><td>1 row / calendar day</td><td><code>Year / Quarter / Month / Day</code></td><td>INT</td><td>Attr</td><td>Numeric calendar hierarchy attributes</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Date"><td><strong>Dim_Date</strong></td><td>1 row / calendar day</td><td><code>Month_Name / Day_Of_Week / Is_Weekend</code></td><td>STRING / BOOL</td><td>Attr</td><td>Display labels and weekend indicator (Fri/Sat or Sat/Sun)</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Customer"><td><strong>Dim_Customer</strong></td><td>1 row / customer</td><td><code>Customer_SK</code></td><td>INT</td><td>PK</td><td>Warehouse surrogate key for Dim_Customer</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Customer"><td><strong>Dim_Customer</strong></td><td>1 row / customer</td><td><code>Customer_ID</code></td><td>STRING</td><td>NK</td><td>Source customer business identifier (CUS-xxxxxx)</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Customer"><td><strong>Dim_Customer</strong></td><td>1 row / customer</td><td><code>Customer_Name / Email</code></td><td>STRING</td><td>Attr</td><td>Customer name and lowercased email (masked in exec BI)</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Customer"><td><strong>Dim_Customer</strong></td><td>1 row / customer</td><td><code>Country / Preferred_Language / Signup_Date</code></td><td>STRING / DATE</td><td>Attr</td><td>Customer market (Egypt, Spain, Italy, Germany) & cohort date</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Store"><td><strong>Dim_Store</strong></td><td>1 row / storefront</td><td><code>Store_SK</code></td><td>INT</td><td>PK</td><td>Warehouse surrogate key for Dim_Store</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Store"><td><strong>Dim_Store</strong></td><td>1 row / storefront</td><td><code>Store_ID</code></td><td>STRING</td><td>NK</td><td>Source storefront identifier (STR-01..STR-08)</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Store"><td><strong>Dim_Store</strong></td><td>1 row / storefront</td><td><code>Store_Name / Store_Type / Sales_Channel</code></td><td>STRING</td><td>Attr</td><td>Storefront name, type, and retail channel (Web or App)</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Store"><td><strong>Dim_Store</strong></td><td>1 row / storefront</td><td><code>Country / Currency / Launch_Date</code></td><td>STRING / DATE</td><td>Attr</td><td>Operating country, USD currency, and launch date</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Product"><td><strong>Dim_Product</strong></td><td>1 row / product</td><td><code>Product_SK</code></td><td>INT</td><td>PK</td><td>Warehouse surrogate key for Dim_Product</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Product"><td><strong>Dim_Product</strong></td><td>1 row / product</td><td><code>Product_ID</code></td><td>STRING</td><td>NK</td><td>Source SKU identifier (PRD-001..PRD-045)</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Product"><td><strong>Dim_Product</strong></td><td>1 row / product</td><td><code>Product_Name / Category</code></td><td>STRING</td><td>Attr</td><td>Product title and category (TVs, Laptops, Phones, Audio, Acc)</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Product"><td><strong>Dim_Product</strong></td><td>1 row / product</td><td><code>Unit_Price / Currency / Rating / In_Stock</code></td><td>DECIMAL / STR</td><td>Attr</td><td>Current catalog list price, rating (3.8-4.9), and stock flag</td><td><strong>Group By / AVG</strong></td></tr>
+          <tr data-dd-table="Dim_Agent"><td><strong>Dim_Agent</strong></td><td>1 row / agent</td><td><code>Agent_SK</code></td><td>INT</td><td>PK</td><td>Warehouse surrogate key for Dim_Agent</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Agent"><td><strong>Dim_Agent</strong></td><td>1 row / agent</td><td><code>Agent_ID</code></td><td>STRING</td><td>NK</td><td>Source agent identifier (AGT-1001..AGT-1120)</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Agent"><td><strong>Dim_Agent</strong></td><td>1 row / agent</td><td><code>Agent_Name / Username / Site / Country / LOB</code></td><td>STRING</td><td>Attr</td><td>Agent profile, Egypt site, supported country, and product LOB</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Agent"><td><strong>Dim_Agent</strong></td><td>1 row / agent</td><td><code>Team_Leader_Name / Account_Manager_Name</code></td><td>STRING</td><td>Attr</td><td>Denormalized hierarchy from Org_Reporting_Structure</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Agent"><td><strong>Dim_Agent</strong></td><td>1 row / agent</td><td><code>Shift_Type / Shift_Start / Shift_End / Status</code></td><td>STRING</td><td>Attr</td><td>Early/late 8-hr shift window and active/left status</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Queue"><td><strong>Dim_Queue</strong></td><td>1 row / queue</td><td><code>Queue_SK</code></td><td>INT</td><td>PK</td><td>Warehouse surrogate key for Dim_Queue</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Queue"><td><strong>Dim_Queue</strong></td><td>1 row / queue</td><td><code>Queue_ID</code></td><td>STRING</td><td>NK</td><td>Source queue identifier (Q01..Q04)</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Queue"><td><strong>Dim_Queue</strong></td><td>1 row / queue</td><td><code>Queue_Name / Country / Language</code></td><td>STRING</td><td>Attr</td><td>Country | Language routing queue</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Queue"><td><strong>Dim_Queue</strong></td><td>1 row / queue</td><td><code>SLA_Threshold_Sec / SLA_Target_Pct / Open_Close</code></td><td>INT / STRING</td><td>Attr</td><td>30s threshold, 80% target, Cairo operating hours</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Dim_Channel"><td><strong>Dim_Channel</strong></td><td>1 row / channel</td><td><code>Channel_SK</code></td><td>INT</td><td>PK</td><td>Surrogate key for support contact channel</td><td><strong>N/A (Key)</strong></td></tr>
+          <tr data-dd-table="Dim_Channel"><td><strong>Dim_Channel</strong></td><td>1 row / channel</td><td><code>Channel_Name</code></td><td>STRING</td><td>NK</td><td>Support channel: Phone (38%), Chat (32%), Email (30%)</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Fact_Order"><td><strong>Fact_Order</strong></td><td>1 row / Order_ID</td><td><code>Order_Date_SK / Shipped_Date_SK / Delivered_Date_SK</code></td><td>INT</td><td>FK -> Dim_Date</td><td>Order_Date_SK (Active); Shipped & Delivered (Inactive)</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Order"><td><strong>Fact_Order</strong></td><td>1 row / Order_ID</td><td><code>Customer_SK / Store_SK</code></td><td>INT</td><td>FK</td><td>Links order to Dim_Customer and Dim_Store</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Order"><td><strong>Fact_Order</strong></td><td>1 row / Order_ID</td><td><code>Order_ID</code></td><td>STRING</td><td>DD</td><td>Operational order identifier (ORD-xxxxxxx)</td><td><strong>COUNT(DISTINCT)</strong></td></tr>
+          <tr data-dd-table="Fact_Order"><td><strong>Fact_Order</strong></td><td>1 row / Order_ID</td><td><code>Order_Status</code></td><td>STRING</td><td>Attr</td><td>delivered, returned, cancelled, shipped, confirmed, processing</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Fact_Order"><td><strong>Fact_Order</strong></td><td>1 row / Order_ID</td><td><code>Order_Total</code></td><td>DECIMAL(12,2)</td><td>Measure</td><td>Total order amount in USD (safe from multi-line double count)</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Order"><td><strong>Fact_Order</strong></td><td>1 row / Order_ID</td><td><code>Refund_Amt_USD</code></td><td>DECIMAL(12,2)</td><td>Measure</td><td>Refund amount in USD (0.00 if no refund)</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Sales"><td><strong>Fact_Sales</strong></td><td>1 row / Order_ID + Line_No</td><td><code>Order_Date_SK / Customer_SK / Product_SK / Store_SK</code></td><td>INT</td><td>FK</td><td>Links order line to Date, Customer, Product, and Store</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Sales"><td><strong>Fact_Sales</strong></td><td>1 row / Order_ID + Line_No</td><td><code>Order_ID / Line_No</code></td><td>STRING / INT</td><td>DD</td><td>Order identifier and line sequence (1..n)</td><td><strong>COUNT</strong></td></tr>
+          <tr data-dd-table="Fact_Sales"><td><strong>Fact_Sales</strong></td><td>1 row / Order_ID + Line_No</td><td><code>Quantity</code></td><td>INT</td><td>Measure</td><td>Units sold on this order line (validated > 0)</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Sales"><td><strong>Fact_Sales</strong></td><td>1 row / Order_ID + Line_No</td><td><code>Unit_Price</code></td><td>DECIMAL(10,2)</td><td>Measure</td><td>Historical transaction unit price in USD (NULL if unknown)</td><td><strong>AVG (Not Summed)</strong></td></tr>
+          <tr data-dd-table="Fact_Sales"><td><strong>Fact_Sales</strong></td><td>1 row / Order_ID + Line_No</td><td><code>Line_Sales_Amount</code></td><td>DECIMAL(12,2)</td><td>Measure</td><td>Calculated line revenue: Quantity * Unit_Price</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Support_Case"><td><strong>Fact_Support_Case</strong></td><td>1 row / Case_ID</td><td><code>Opened_Date_SK / Closed_Date_SK</code></td><td>INT</td><td>FK -> Dim_Date</td><td>Opened_Date_SK (Active); Closed_Date_SK (Inactive)</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Support_Case"><td><strong>Fact_Support_Case</strong></td><td>1 row / Case_ID</td><td><code>Handled_By_Agent_SK / Resolved_By_Agent_SK</code></td><td>INT</td><td>FK -> Dim_Agent</td><td>Handled_By (Active); Resolved_By (Inactive via USERELATIONSHIP)</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Support_Case"><td><strong>Fact_Support_Case</strong></td><td>1 row / Case_ID</td><td><code>Customer_SK / Queue_SK / Channel_SK</code></td><td>INT</td><td>FK</td><td>Links case to Customer, Queue, and Support Channel</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Support_Case"><td><strong>Fact_Support_Case</strong></td><td>1 row / Case_ID</td><td><code>Case_ID / Order_ID / Chat_ID</code></td><td>STRING</td><td>DD</td><td>Operational IDs (Chat_ID nullable for Phone/Email)</td><td><strong>COUNT(DISTINCT)</strong></td></tr>
+          <tr data-dd-table="Fact_Support_Case"><td><strong>Fact_Support_Case</strong></td><td>1 row / Case_ID</td><td><code>Case_Reason / Case_Status</code></td><td>STRING</td><td>Attr</td><td>After-sale reason (return, damaged, warranty, etc.) & status</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Fact_Support_Case"><td><strong>Fact_Support_Case</strong></td><td>1 row / Case_ID</td><td><code>Resolution_Time_Mins / Is_Transferred_Flag</code></td><td>INT</td><td>Measure</td><td>Closed - Opened minutes; 1 if Handled != Resolved else 0</td><td><strong>AVG / SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Support_Case"><td><strong>Fact_Support_Case</strong></td><td>1 row / Case_ID</td><td><code>Chat_Waited_Secs / Chat_Duration_Mins / Chat_Rating</code></td><td>INT</td><td>Measure</td><td>1:1 Chat metrics (NULL for non-chat cases)</td><td><strong>AVG (Ignore NULL)</strong></td></tr>
+          <tr data-dd-table="Fact_Email_Event"><td><strong>Fact_Email_Event</strong></td><td>1 row / Email_Event_ID</td><td><code>Polled_Date_SK / Batched_Date_SK</code></td><td>INT</td><td>FK -> Dim_Date</td><td>Polled_Date_SK (Active); Batched_Date_SK (Inactive)</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Email_Event"><td><strong>Fact_Email_Event</strong></td><td>1 row / Email_Event_ID</td><td><code>Agent_SK / Queue_SK</code></td><td>INT</td><td>FK</td><td>Links email event to handling Agent and Queue</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Email_Event"><td><strong>Fact_Email_Event</strong></td><td>1 row / Email_Event_ID</td><td><code>Email_Event_ID / Case_ID</code></td><td>STRING</td><td>DD</td><td>Unique email event ID and parent Case_ID</td><td><strong>COUNT</strong></td></tr>
+          <tr data-dd-table="Fact_Email_Event"><td><strong>Fact_Email_Event</strong></td><td>1 row / Email_Event_ID</td><td><code>Transaction_Type / Status</code></td><td>STRING</td><td>Attr</td><td>Workflow stage: Primary Contact, Follow-up, or Closure</td><td><strong>Group By</strong></td></tr>
+          <tr data-dd-table="Fact_Email_Event"><td><strong>Fact_Email_Event</strong></td><td>1 row / Email_Event_ID</td><td><code>Queue_Wait_Mins / Handling_Mins</code></td><td>DECIMAL(10,2)</td><td>Measure</td><td>Elapsed time waiting in queue and active agent handling time</td><td><strong>SUM / AVG</strong></td></tr>
+          <tr data-dd-table="Fact_Agent_Daily"><td><strong>Fact_Agent_Daily</strong></td><td>1 row / Agent_ID + Date</td><td><code>Date_SK / Agent_SK / Queue_SK</code></td><td>INT</td><td>FK</td><td>Links daily scorecard to Date, Agent, and fixed Queue</td><td><strong>N/A (FK)</strong></td></tr>
+          <tr data-dd-table="Fact_Agent_Daily"><td><strong>Fact_Agent_Daily</strong></td><td>1 row / Agent_ID + Date</td><td><code>Offered / Inbound_Phone_Logs / Outbound</code></td><td>INT</td><td>Measure</td><td>Daily call counts (validated Inbound <= Offered)</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Agent_Daily"><td><strong>Fact_Agent_Daily</strong></td><td>1 row / Agent_ID + Date</td><td><code>Talk_Time_Mins / Wrap_Time_Mins / Hold_Time_Mins</code></td><td>INT</td><td>Measure</td><td>Base duration components in integer minutes</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Agent_Daily"><td><strong>Fact_Agent_Daily</strong></td><td>1 row / Agent_ID + Date</td><td><code>E_Mails_Out / Total_Calls_Transferred_To_IVR</code></td><td>INT</td><td>Measure</td><td>Daily outbound emails and IVR transfers</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Agent_Daily"><td><strong>Fact_Agent_Daily</strong></td><td>1 row / Agent_ID + Date</td><td><code>Promoters / Passives / Detractors / NPS_Blank</code></td><td>INT</td><td>Measure</td><td>NPS survey response buckets</td><td><strong>SUM</strong></td></tr>
+          <tr data-dd-table="Fact_Agent_Daily"><td><strong>Fact_Agent_Daily</strong></td><td>1 row / Agent_ID + Date</td><td><code>AHT_Mins / Outbound_AHT_Mins / Ring_Time</code></td><td>INT / DECIMAL</td><td>Measure</td><td>Ratio metrics computed in DAX (NPS = (SUM(Promoters) - SUM(Detractors)) / (SUM(Promoters) + SUM(Passives) + SUM(Detractors)) * 100, excluding NPS_Blank)</td><td><strong>DAX Ratio / AVG</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const icon = document.getElementById("themeIcon");
+      const text = document.getElementById("themeText");
+      function apply(dark) {
+        if (dark) root.setAttribute("data-theme", "dark"); else root.removeAttribute("data-theme");
+        icon.innerHTML = dark ? "&#9728;" : "&#9790;";
+        text.textContent = dark ? "Light Mode" : "Dark Mode";
+      }
+      let saved = null;
+      try { saved = localStorage.getItem("almora_theme"); } catch (e) {}
+      apply(saved === "dark");
+      document.getElementById("themeToggle").addEventListener("click", () => {
+        const dark = root.getAttribute("data-theme") !== "dark";
+        try { localStorage.setItem("almora_theme", dark ? "dark" : "light"); } catch (e) {}
+        apply(dark);
+      });
+      const btns = document.querySelectorAll(".dd-btn");
+      btns.forEach((btn) => btn.addEventListener("click", () => {
+        btns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const t = btn.getAttribute("data-dd-filter");
+        document.querySelectorAll("#ddBody tr").forEach((r) => {
+          r.style.display = (t === "all" || r.getAttribute("data-dd-table") === t) ? "" : "none";
+        });
+      }));
+    })();
+  </script>
+<script>
+const roleColors={PK:"#d97706",NK:"#7c3aed",FK:"#2563eb",DD:"#db2777",Measure:"#059669",Attr:"#64748b"};
+document.querySelectorAll("#ddBody tr td:nth-child(5)").forEach(td=>{const t=td.textContent.trim(),c=roleColors[t.split(" ")[0]];
+if(c){const b=document.createElement("span");b.className="role";b.style.setProperty("--r",c);b.textContent=t;td.replaceChildren(b);}});
+</script>
+</body>
+</html>
